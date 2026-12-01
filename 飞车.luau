@@ -1,460 +1,674 @@
-local Flymguiv2 = Instance.new("ScreenGui")
-    Flymguiv2.Name = "Flym gui v2"
-    Flymguiv2.Parent = game:GetService("CoreGui")
-    Flymguiv2.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    local localPlayer = game:GetService("Players").LocalPlayer
-    local Drag = Instance.new("Frame")
-    Drag.Name = "Drag"
-    Drag.Parent = Flymguiv2
-    Drag.Active = true
-    Drag.BackgroundColor3 = Color3.fromRGB(0, 150, 191)
-    Drag.BorderSizePixel = 0
-    Drag.Draggable = true
-    Drag.Position = UDim2.new(0.482438415, 0, 0.454874992, 0)
-    Drag.Size = UDim2.new(0, 237, 0, 27)
-    local FlyFrame = Instance.new("Frame")
-    FlyFrame.Name = "FlyFrame"
-    FlyFrame.Parent = Drag
-    FlyFrame.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
-    FlyFrame.BorderSizePixel = 0
-    FlyFrame.Draggable = true
-    FlyFrame.Position = UDim2.new(-0.00200000009, 0, 0.989000022, 0)
-    FlyFrame.Size = UDim2.new(0, 237, 0, 150)
-    local ddnsfbfwewefe = Instance.new("TextButton")
-    ddnsfbfwewefe.Name = "ddnsfbfwewefe"
-    ddnsfbfwewefe.Parent = FlyFrame
-    ddnsfbfwewefe.BackgroundColor3 = Color3.fromRGB(0, 150, 191)
-    ddnsfbfwewefe.BorderSizePixel = 0
-    ddnsfbfwewefe.Position = UDim2.new(-0.000210968778, 0, -0.00395679474, 0)
-    ddnsfbfwewefe.Size = UDim2.new(0, 237, 0, 27)
-    ddnsfbfwewefe.Font = Enum.Font.SourceSans
-    ddnsfbfwewefe.Text = "GG超级飞车"
-    ddnsfbfwewefe.TextColor3 = Color3.fromRGB(255, 255, 255)
-    ddnsfbfwewefe.TextScaled = true
-    ddnsfbfwewefe.TextSize = 14.000
-    ddnsfbfwewefe.TextWrapped = true
-    local Speed = Instance.new("TextBox")
-    Speed.Name = "Speed"
-    Speed.Parent = FlyFrame
-    Speed.BackgroundColor3 = Color3.fromRGB(63, 63, 63)
-    Speed.BorderColor3 = Color3.fromRGB(0, 0, 191)
-    Speed.BorderSizePixel = 0
-    Speed.Position = UDim2.new(0.445025861, 0, 0.35, 0)
-    Speed.Size = UDim2.new(0, 111, 0, 33)
-    Speed.Font = Enum.Font.SourceSans
-    Speed.PlaceholderColor3 = Color3.fromRGB(255, 255, 255)
-    Speed.Text = "50"
-    Speed.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Speed.TextScaled = true
-    Speed.TextSize = 14.000
-    Speed.TextWrapped = true
-    local Fly = Instance.new("TextButton")
-    Fly.Name = "Fly"
-    Fly.Parent = FlyFrame
-    Fly.BackgroundColor3 = Color3.fromRGB(0, 150, 191)
-    Fly.BorderSizePixel = 0
-    Fly.Position = UDim2.new(0.0759493634, 0, 0.8, 0)
-    Fly.Size = UDim2.new(0, 199, 0, 32)
-    Fly.Font = Enum.Font.SourceSans
-    Fly.Text = "开启飞行"
-    Fly.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Fly.TextScaled = true
-    Fly.TextSize = 14.000
-    Fly.TextWrapped = true
-    local Speeed = Instance.new("TextLabel")
-    Speeed.Name = "Speeed"
-    Speeed.Parent = FlyFrame
-    Speeed.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
-    Speeed.BorderSizePixel = 0
-    Speeed.Position = UDim2.new(0.0759493634, 0, 0.35, 0)
-    Speeed.Size = UDim2.new(0, 87, 0, 32)
-    Speeed.ZIndex = 0
-    Speeed.Font = Enum.Font.SourceSans
-    Speeed.Text = "速度:"
-    Speeed.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Speeed.TextScaled = true
-    Speeed.TextSize = 14.000
-    Speeed.TextWrapped = true
-    local Stat = Instance.new("TextLabel")
-    Stat.Name = "Stat"
-    Stat.Parent = FlyFrame
-    Stat.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
-    Stat.BorderSizePixel = 0
-    Stat.Position = UDim2.new(0.299983799, 0, 0.2, 0)
-    Stat.Size = UDim2.new(0, 85, 0, 15)
-    Stat.Font = Enum.Font.SourceSans
-    Stat.Text = "状态:"
-    Stat.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Stat.TextScaled = true
-    Stat.TextSize = 14.000
-    Stat.TextWrapped = true
-    local Stat2 = Instance.new("TextLabel")
-    Stat2.Name = "Stat2"
-    Stat2.Parent = FlyFrame
-    Stat2.BackgroundColor3 = Color3.fromRGB(80, 80, 80)
-    Stat2.BorderSizePixel = 0
-    Stat2.Position = UDim2.new(0.546535194, 0, 0.2, 0)
-    Stat2.Size = UDim2.new(0, 27, 0, 15)
-    Stat2.Font = Enum.Font.SourceSans
-    Stat2.Text = "关闭"
-    Stat2.TextColor3 = Color3.fromRGB(255, 0, 0)
-    Stat2.TextScaled = true
-    Stat2.TextSize = 14.000
-    Stat2.TextWrapped = true
-    local Unfly = Instance.new("TextButton")
-    Unfly.Name = "Unfly"
-    Unfly.Parent = FlyFrame
-    Unfly.BackgroundColor3 = Color3.fromRGB(0, 150, 191)
-    Unfly.BorderSizePixel = 0
-    Unfly.Position = UDim2.new(0.0759493634, 0, 0.8, 0)
-    Unfly.Size = UDim2.new(0, 199, 0, 32)
-    Unfly.Visible = false
-    Unfly.Font = Enum.Font.SourceSans
-    Unfly.Text = "关闭飞行"
-    Unfly.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Unfly.TextScaled = true
-    Unfly.TextSize = 14.000
-    Unfly.TextWrapped = true
-    local Vfly = Instance.new("TextLabel")
-    Vfly.Name = "Vfly"
-    Vfly.Parent = Drag
-    Vfly.BackgroundColor3 = Color3.fromRGB(0, 150, 191)
-    Vfly.BorderSizePixel = 0
-    Vfly.Size = UDim2.new(0, 57, 0, 27)
-    Vfly.Font = Enum.Font.SourceSans
-    Vfly.Text = "GG"
-    Vfly.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Vfly.TextScaled = true
-    Vfly.TextSize = 14.000
-    Vfly.TextWrapped = true
-    local Close = Instance.new("TextButton")
-    Close.Name = "Close"
-    Close.Parent = Drag
-    Close.BackgroundColor3 = Color3.fromRGB(0, 150, 191)
-    Close.BorderSizePixel = 0
-    Close.Position = UDim2.new(0.875, 0, 0, 0)
-    Close.Size = UDim2.new(0, 27, 0, 27)
-    Close.Font = Enum.Font.SourceSans
-    Close.Text = "X"
-    Close.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Close.TextScaled = true
-    Close.TextSize = 14.000
-    Close.TextWrapped = true
-    local Minimize = Instance.new("TextButton")
-    Minimize.Name = "Minimize"
-    Minimize.Parent = Drag
-    Minimize.BackgroundColor3 = Color3.fromRGB(0, 150, 191)
-    Minimize.BorderSizePixel = 0
-    Minimize.Position = UDim2.new(0.75, 0, 0, 0)
-    Minimize.Size = UDim2.new(0, 27, 0, 27)
-    Minimize.Font = Enum.Font.SourceSans
-    Minimize.Text = "-"
-    Minimize.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Minimize.TextScaled = true
-    Minimize.TextSize = 14.000
-    Minimize.TextWrapped = true
-    local Flyon = Instance.new("Frame")
-    Flyon.Name = "Fly on"
-    Flyon.Parent = Flymguiv2
-    Flyon.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-    Flyon.BorderSizePixel = 0
-    Flyon.Position = UDim2.new(0.117647067, 0, 0.550284624, 0)
-    Flyon.Size = UDim2.new(0.148000002, 0, 0.314999998, 0)
-    Flyon.Visible = false
-    Flyon.Active = true
-    Flyon.Draggable = true
-    local W = Instance.new("TextButton")
-    W.Name = "W"
-    W.Parent = Flyon
-    W.BackgroundColor3 = Color3.fromRGB(0, 150, 191)
-    W.BorderSizePixel = 0
-    W.Position = UDim2.new(0.134719521, 0, 0.0152013302, 0)
-    W.Size = UDim2.new(0.708999991, 0, 0.25, 0)
-    W.Font = Enum.Font.SourceSans
-    W.Text = "前"
-    W.TextColor3 = Color3.fromRGB(255, 255, 255)
-    W.TextScaled = true
-    W.TextSize = 14.000
-    W.TextWrapped = true
-    local S = Instance.new("TextButton")
-    S.Name = "S"
-    S.Parent = Flyon
-    S.BackgroundColor3 = Color3.fromRGB(0, 150, 191)
-    S.BorderSizePixel = 0
-    S.Position = UDim2.new(0.134000003, 0, 0.75, 0)
-    S.Size = UDim2.new(0.708999991, 0, 0.25, 0)
-    S.Font = Enum.Font.SourceSans
-    S.Text = "后"
-    S.TextColor3 = Color3.fromRGB(255, 255, 255)
-    S.TextScaled = true
-    S.TextSize = 14.000
-    S.TextWrapped = true
-    local Up = Instance.new("TextButton")
-    Up.Name = "Up"
-    Up.Parent = Flyon
-    Up.BackgroundColor3 = Color3.fromRGB(0, 150, 191)
-    Up.BorderSizePixel = 0
-    Up.Position = UDim2.new(0.134719521, 0, 0.27, 0)
-    Up.Size = UDim2.new(0.708999991, 0, 0.25, 0)
-    Up.Font = Enum.Font.SourceSans
-    Up.Text = "上"
-    Up.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Up.TextScaled = true
-    Up.TextSize = 14.000
-    Up.TextWrapped = true
-    local Down = Instance.new("TextButton")
-    Down.Name = "Down"
-    Down.Parent = Flyon
-    Down.BackgroundColor3 = Color3.fromRGB(0, 150, 191)
-    Down.BorderSizePixel = 0
-    Down.Position = UDim2.new(0.134000003, 0, 0.52, 0)
-    Down.Size = UDim2.new(0.708999991, 0, 0.25, 0)
-    Down.Font = Enum.Font.SourceSans
-    Down.Text = "下"
-    Down.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Down.TextScaled = true
-    Down.TextSize = 14.000
-    Down.TextWrapped = true
+if not game:IsLoaded() then game.Loaded:Wait() end
 
-    local currentSeat = nil
-    local currentModel = nil
-    local flying = false
-    local moving = {forward = false, backward = false, up = false, down = false}
-    local cameraController = nil
-    local physicsController = nil
-    local lastValidCameraCFrame = nil
-    local cameraOffset = CFrame.new(0, 5, -15)
-    local smoothFactor = 0.2
-    local collisionCheckRay = Ray.new(Vector3.new(), Vector3.new())
-    local controlPart = nil
-    local BV = nil
-    local BG = nil
-    local wasSitting = false
-    local isVirtualSeat = false
-    local virtualVehicleModel = nil
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
 
-    local function lerp(a, b, t) return a + (b - a) * math.min(t, 1) end
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:FindFirstChildWhichIsA("PlayerGui")
 
-    local function findSeat(character)
-        if not character then return nil end
-        local humanoid = character:FindFirstChildOfClass("Humanoid")
-        if humanoid and humanoid.SeatPart then return humanoid.SeatPart end
-        local rootPart = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChild("Torso")
-        if not rootPart then return nil end
-        local nearbySeats = {}
-        local radius = 15
-        for _, part in ipairs(workspace:GetPartsInPart(rootPart, radius)) do
-            if part:IsA("Seat") or part:IsA("VehicleSeat") then table.insert(nearbySeats, part) end
-        end
-        if #nearbySeats > 0 then
-            table.sort(nearbySeats, function(a, b) return (a.Position - rootPart.Position).Magnitude < (b.Position - rootPart.Position).Magnitude end)
-            return nearbySeats[1]
-        end
-        if character.Parent and character.Parent:IsA("Model") then
-            for _, part in ipairs(character.Parent:GetDescendants()) do
-                if part:IsA("VehicleSeat") and part.Occupant == humanoid then return part end
-            end
-        end
-        return nil
-    end
+local IsOnMobile = false
+xpcall(function()
+	IsOnMobile = table.find({Enum.Platform.Android, Enum.Platform.IOS}, UserInputService:GetPlatform()) ~= nil
+end, function()
+	IsOnMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+end)
 
-    local function createVirtualSeat()
-        virtualVehicleModel = Instance.new("Model")
-        virtualVehicleModel.Name = "FlymVirtualVehicle"
-        controlPart = Instance.new("Part")
-        controlPart.Name = "ControlPart"
-        controlPart.Anchored = false
-        controlPart.CanCollide = false
-        controlPart.Transparency = 1
-        controlPart.Size = Vector3.new(2, 2, 2)
-        controlPart.Position = localPlayer.Character.HumanoidRootPart.Position
-        controlPart.Parent = virtualVehicleModel
-        virtualVehicleModel.PrimaryPart = controlPart
-        local virtualSeat = Instance.new("Seat")
-        virtualSeat.Name = "VirtualSeat"
-        virtualSeat.Transparency = 1
-        virtualSeat.CanCollide = false
-        virtualSeat.Size = Vector3.new(2, 2, 2)
-        virtualSeat.CFrame = controlPart.CFrame
-        virtualSeat.Parent = virtualVehicleModel
-        virtualVehicleModel.Parent = workspace
-        return virtualSeat
-    end
+local function randomString()
+	local length = math.random(10, 20)
+	local array = {}
+	for i = 1, length do
+		array[i] = string.char(math.random(32, 126))
+	end
+	return table.concat(array)
+end
 
-    local function sitPlayerInSeat(seat)
-        local char = localPlayer.Character
-        if not char then return false end
-        local humanoid = char:FindFirstChildOfClass("Humanoid")
-        if not humanoid then return false end
-        if humanoid.SeatPart == seat then return true end
-        local rootPart = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso")
-        if rootPart then
-            rootPart.CFrame = seat.CFrame + Vector3.new(0, 3, 0)
-            task.wait(0.1)
-        end
-        humanoid.Sit = true
-        task.wait(0.1)
-        if humanoid.SeatPart == seat then return true end
-        if rootPart then
-            rootPart.CFrame = seat.CFrame + Vector3.new(0, 3, 0)
-            task.wait(0.1)
-            humanoid.Sit = true
-            task.wait(0.2)
-        end
-        return humanoid.SeatPart == seat
-    end
+local function getRoot(char)
+	if char and char:FindFirstChildOfClass("Humanoid") then
+		return char:FindFirstChildOfClass("Humanoid").RootPart
+	end
+	return nil
+end
 
-    Fly.MouseButton1Click:Connect(function()
-        local char = localPlayer.Character
-        if not char then Stat2.Text = "角色未加载!"; Stat2.TextColor3 = Color3.fromRGB(255,255,0); task.wait(1.5); Stat2.Text = "关闭"; Stat2.TextColor3 = Color3.fromRGB(255,0,0); return end
-        local seat = findSeat(char)
-        if not seat then seat = createVirtualSeat(); isVirtualSeat = true; Stat2.Text = "使用虚拟座位"; Stat2.TextColor3 = Color3.fromRGB(255,255,0); task.wait(0.5) else isVirtualSeat = false end
-        local humanoid = char:FindFirstChildOfClass("Humanoid")
-        wasSitting = humanoid and humanoid.Sit
-        local sitSuccess = sitPlayerInSeat(seat)
-        if not sitSuccess then Stat2.Text = "坐下失败!"; Stat2.TextColor3 = Color3.fromRGB(255,255,0); task.wait(1.5); Stat2.Text = "关闭"; Stat2.TextColor3 = Color3.fromRGB(255,0,0); return end
-        if isVirtualSeat then controlPart = virtualVehicleModel.PrimaryPart; currentModel = virtualVehicleModel else controlPart = seat; currentModel = seat:FindFirstAncestorOfClass("Model") or seat end
-        Fly.Visible = false
-        Stat2.Text = "控制中"
-        Stat2.TextColor3 = Color3.fromRGB(0,255,0)
-        Unfly.Visible = true
-        Flyon.Visible = true
-        flying = true
-        currentSeat = seat
-        if controlPart:FindFirstChild("FlyingBodyVelocity") then controlPart.FlyingBodyVelocity:Destroy() end
-        if controlPart:FindFirstChild("FlyingBodyGyro") then controlPart.FlyingBodyGyro:Destroy() end
-        BV = Instance.new("BodyVelocity")
-        BV.Name = "FlyingBodyVelocity"
-        BV.Parent = controlPart
-        BV.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-        BV.Velocity = Vector3.new(0,0,0)
-        BG = Instance.new("BodyGyro")
-        BG.Name = "FlyingBodyGyro"
-        BG.Parent = controlPart
-        BG.MaxTorque = Vector3.new(20000,20000,20000)
-        BG.D = 1500
-        BG.P = 12000
-        local function updateCamera()
-            if not flying or not controlPart or not controlPart.Parent then
-                if localPlayer.Character then
-                    local hum = localPlayer.Character:FindFirstChildOfClass("Humanoid")
-                    if hum then workspace.CurrentCamera.CameraType = Enum.CameraType.Custom; workspace.CurrentCamera.CameraSubject = hum end
-                end
-                return
-            end
-            local cam = workspace.CurrentCamera
-            local vehiclePos = controlPart.Position
-            local vehicleLook = controlPart.CFrame.LookVector
-            local idealOffset = cameraOffset
-            local targetPos = controlPart.CFrame * idealOffset
-            local targetLook = vehiclePos + vehicleLook * 10
-            collisionCheckRay.Origin = vehiclePos
-            collisionCheckRay.Direction = (targetPos.p - vehiclePos).Unit
-            local hit = workspace:FindPartOnRay(collisionCheckRay, currentModel or controlPart)
-            if hit then targetPos = CFrame.new(hit.Position + collisionCheckRay.Direction * 2) end
-            if lastValidCameraCFrame then
-                cam.CFrame = lastValidCameraCFrame:Lerp(CFrame.new(targetPos.p, targetLook), smoothFactor)
-            else
-                cam.CFrame = CFrame.new(targetPos.p, targetLook)
-            end
-            lastValidCameraCFrame = cam.CFrame
-        end
-        if cameraController then cameraController:Disconnect() end
-        cameraController = game:GetService("RunService").RenderStepped:Connect(updateCamera)
-        physicsController = _G.CreateHeartbeatConnection and _G.CreateHeartbeatConnection(function()
-            if not flying then if physicsController then physicsController:Disconnect() end return end
-            if not controlPart or not controlPart.Parent then Stat2.Text = "丢失连接!"; Stat2.TextColor3 = Color3.fromRGB(255,255,0); Unfly:Click(); return end
-            if not BV or not BV.Parent then
-                BV = controlPart:FindFirstChild("FlyingBodyVelocity")
-                if not BV then BV = Instance.new("BodyVelocity"); BV.Name = "FlyingBodyVelocity"; BV.Parent = controlPart; BV.MaxForce = Vector3.new(math.huge, math.huge, math.huge); BV.Velocity = Vector3.new(0,0,0) end
-            end
-            if not BG or not BG.Parent then
-                BG = controlPart:FindFirstChild("FlyingBodyGyro")
-                if not BG then BG = Instance.new("BodyGyro"); BG.Name = "FlyingBodyGyro"; BG.Parent = controlPart; BG.MaxTorque = Vector3.new(20000,20000,20000); BG.D = 1500; BG.P = 12000 end
-            end
-            local speedValue = tonumber(Speed.Text) or 50
-            local moveDirection = Vector3.new(0,0,0)
-            if moving.forward then moveDirection = moveDirection + workspace.CurrentCamera.CFrame.LookVector end
-            if moving.backward then moveDirection = moveDirection - workspace.CurrentCamera.CFrame.LookVector end
-            if moving.up then moveDirection = moveDirection + Vector3.new(0,1,0) end
-            if moving.down then moveDirection = moveDirection + Vector3.new(0,-1,0) end
-            if moveDirection.Magnitude > 0 then BV.Velocity = moveDirection.Unit * speedValue else BV.Velocity = Vector3.new(0,0,0) end
-            if BG and BG.Parent then BG.CFrame = CFrame.new(controlPart.Position, controlPart.Position + workspace.CurrentCamera.CFrame.LookVector) end
-        end) or game:GetService("RunService").Heartbeat:Connect(function()
-            if not flying then return end
-            if not controlPart or not controlPart.Parent then Stat2.Text = "丢失连接!"; Stat2.TextColor3 = Color3.fromRGB(255,255,0); Unfly:Click(); return end
-            local speedValue = tonumber(Speed.Text) or 50
-            local moveDirection = Vector3.new(0,0,0)
-            if moving.forward then moveDirection = moveDirection + workspace.CurrentCamera.CFrame.LookVector end
-            if moving.backward then moveDirection = moveDirection - workspace.CurrentCamera.CFrame.LookVector end
-            if moving.up then moveDirection = moveDirection + Vector3.new(0,1,0) end
-            if moving.down then moveDirection = moveDirection + Vector3.new(0,-1,0) end
-            if BV then BV.Velocity = moveDirection.Unit * speedValue end
-            if BG then BG.CFrame = CFrame.new(controlPart.Position, controlPart.Position + workspace.CurrentCamera.CFrame.LookVector) end
-        end)
-    end)
+local FLYING = false
+local vehicleflyspeed = 1
+local flyKeyDown, flyKeyUp
 
-    W.MouseButton1Down:Connect(function() moving.forward = true end)
-    W.MouseButton1Up:Connect(function() moving.forward = false end)
-    S.MouseButton1Down:Connect(function() moving.backward = true end)
-    S.MouseButton1Up:Connect(function() moving.backward = false end)
-    Up.MouseButton1Down:Connect(function() moving.up = true end)
-    Up.MouseButton1Up:Connect(function() moving.up = false end)
-    Down.MouseButton1Down:Connect(function() moving.down = true end)
-    Down.MouseButton1Up:Connect(function() moving.down = false end)
+local noclipEnabled = false
+local noclipConn = nil
+local noclipParts = {}
 
-    Unfly.MouseButton1Click:Connect(function()
-        flying = false
-        for k in pairs(moving) do moving[k] = false end
-        pcall(function()
-            if controlPart and controlPart.Parent then
-                if controlPart:FindFirstChild("FlyingBodyVelocity") then controlPart.FlyingBodyVelocity:Destroy() end
-                if controlPart:FindFirstChild("FlyingBodyGyro") then controlPart.FlyingBodyGyro:Destroy() end
-            end
-            if isVirtualSeat and virtualVehicleModel then virtualVehicleModel:Destroy(); virtualVehicleModel = nil; isVirtualSeat = false end
-        end)
-        if cameraController then cameraController:Disconnect(); cameraController = nil end
-        if physicsController then physicsController:Disconnect(); physicsController = nil end
-        Fly.Visible = true
-        Stat2.Text = "关闭"
-        Stat2.TextColor3 = Color3.fromRGB(255,0,0)
-        Unfly.Visible = false
-        Flyon.Visible = false
-        if localPlayer.Character then
-            local hum = localPlayer.Character:FindFirstChildOfClass("Humanoid")
-            if hum then
-                workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
-                workspace.CurrentCamera.CameraSubject = hum
-                if wasSitting then task.wait(0.5); hum.Sit = true end
-            end
-        end
-    end)
+local function NOFLY()
+	local wasFlying = FLYING
+	FLYING = false
+	if flyKeyDown then flyKeyDown:Disconnect() flyKeyDown = nil end
+	if flyKeyUp then flyKeyUp:Disconnect() flyKeyUp = nil end
+	if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+		LocalPlayer.Character:FindFirstChildOfClass("Humanoid").PlatformStand = false
+	end
+	if wasFlying then
+		pcall(function() workspace.CurrentCamera.CameraType = Enum.CameraType.Custom end)
+	end
+end
 
-    Close.MouseButton1Click:Connect(function()
-        if flying then Unfly:Click() end
-        Flymguiv2:Destroy()
-    end)
+local function sFLY()
+	local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+	local humanoid = char:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		repeat task.wait() until char:FindFirstChildOfClass("Humanoid")
+		humanoid = char:FindFirstChildOfClass("Humanoid")
+	end
 
-    local function Mini()
-        if Minimize.Text == "-" then Minimize.Text = "+"; FlyFrame.Visible = false else Minimize.Text = "-"; FlyFrame.Visible = true end
-    end
-    Minimize.MouseButton1Click:Connect(Mini)
+	if flyKeyDown or flyKeyUp then
+		NOFLY()
+	end
 
-    task.spawn(function()
-        while task.wait(1) do
-            if flying then
-                if not controlPart or not controlPart.Parent then Stat2.Text = "丢失连接!"; Stat2.TextColor3 = Color3.fromRGB(255,255,0); Unfly:Click()
-                elseif not BV or not BV.Parent or not BG or not BG.Parent then
-                    Stat2.Text = "恢复控制中..."; Stat2.TextColor3 = Color3.fromRGB(255,255,0)
-                    BV = controlPart:FindFirstChild("FlyingBodyVelocity")
-                    BG = controlPart:FindFirstChild("FlyingBodyGyro")
-                    if BV and BG then Stat2.Text = "控制中"; Stat2.TextColor3 = Color3.fromRGB(0,255,0) end
-                end
-                local char = localPlayer.Character
-                if char then
-                    local hum = char:FindFirstChildOfClass("Humanoid")
-                    if hum and hum.SeatPart ~= currentSeat then Stat2.Text = "玩家离开座位!"; Stat2.TextColor3 = Color3.fromRGB(255,255,0); Unfly:Click() end
-                end
-            end
-        end
-    end)
+	local T = getRoot(char)
+	if not T then return end
+
+	local CONTROL = {F = 0, B = 0, L = 0, R = 0}
+	local lCONTROL = {F = 0, B = 0, L = 0, R = 0}
+	local SPEED = 0
+
+	local function FLY()
+		FLYING = true
+		local BG = Instance.new("BodyGyro")
+		local BV = Instance.new("BodyVelocity")
+		BG.P = 9e4
+		BG.Parent = T
+		BV.Parent = T
+		BG.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+		BG.CFrame = T.CFrame
+		BV.Velocity = Vector3.new(0, 0, 0)
+		BV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+
+		task.spawn(function()
+			repeat
+				task.wait()
+				local camera = workspace.CurrentCamera
+				if CONTROL.L + CONTROL.R ~= 0 or CONTROL.F + CONTROL.B ~= 0 then
+					SPEED = 50
+				elseif not (CONTROL.L + CONTROL.R ~= 0 or CONTROL.F + CONTROL.B ~= 0) and SPEED ~= 0 then
+					SPEED = 0
+				end
+
+				if (CONTROL.L + CONTROL.R) ~= 0 or (CONTROL.F + CONTROL.B) ~= 0 then
+					BV.Velocity = ((camera.CFrame.LookVector * (CONTROL.F + CONTROL.B)) + ((camera.CFrame * CFrame.new(CONTROL.L + CONTROL.R, (CONTROL.F + CONTROL.B) * 0.2, 0).p) - camera.CFrame.p)) * SPEED
+					lCONTROL = {F = CONTROL.F, B = CONTROL.B, L = CONTROL.L, R = CONTROL.R}
+				elseif (CONTROL.L + CONTROL.R) == 0 and (CONTROL.F + CONTROL.B) == 0 and SPEED ~= 0 then
+					BV.Velocity = ((camera.CFrame.LookVector * (lCONTROL.F + lCONTROL.B)) + ((camera.CFrame * CFrame.new(lCONTROL.L + lCONTROL.R, (lCONTROL.F + lCONTROL.B) * 0.2, 0).p) - camera.CFrame.p)) * SPEED
+				else
+					BV.Velocity = Vector3.new(0, 0, 0)
+				end
+				BG.CFrame = camera.CFrame
+			until not FLYING
+
+			CONTROL = {F = 0, B = 0, L = 0, R = 0}
+			lCONTROL = {F = 0, B = 0, L = 0, R = 0}
+			SPEED = 0
+			BG:Destroy()
+			BV:Destroy()
+			if humanoid then humanoid.PlatformStand = false end
+		end)
+	end
+
+	flyKeyDown = UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then return end
+		if input.KeyCode == Enum.KeyCode.W then
+			CONTROL.F = vehicleflyspeed
+		elseif input.KeyCode == Enum.KeyCode.S then
+			CONTROL.B = -vehicleflyspeed
+		elseif input.KeyCode == Enum.KeyCode.A then
+			CONTROL.L = -vehicleflyspeed
+		elseif input.KeyCode == Enum.KeyCode.D then
+			CONTROL.R = vehicleflyspeed
+		end
+		pcall(function() workspace.CurrentCamera.CameraType = Enum.CameraType.Track end)
+	end)
+
+	flyKeyUp = UserInputService.InputEnded:Connect(function(input, processed)
+		if processed then return end
+		if input.KeyCode == Enum.KeyCode.W then
+			CONTROL.F = 0
+		elseif input.KeyCode == Enum.KeyCode.S then
+			CONTROL.B = 0
+		elseif input.KeyCode == Enum.KeyCode.A then
+			CONTROL.L = 0
+		elseif input.KeyCode == Enum.KeyCode.D then
+			CONTROL.R = 0
+		end
+	end)
+
+	FLY()
+end
+
+local velocityHandlerName = randomString()
+local gyroHandlerName = randomString()
+local mfly1, mfly2
+
+local function unmobilefly()
+	pcall(function()
+		FLYING = false
+		local root = getRoot(LocalPlayer.Character)
+		if root then
+			if root:FindFirstChild(velocityHandlerName) then root:FindFirstChild(velocityHandlerName):Destroy() end
+			if root:FindFirstChild(gyroHandlerName) then root:FindFirstChild(gyroHandlerName):Destroy() end
+		end
+		local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildWhichIsA("Humanoid")
+		if hum then hum.PlatformStand = false end
+		if mfly1 then mfly1:Disconnect() mfly1 = nil end
+		if mfly2 then mfly2:Disconnect() mfly2 = nil end
+	end)
+end
+
+local function mobilefly()
+	unmobilefly()
+	FLYING = true
+
+	local root = getRoot(LocalPlayer.Character)
+	local camera = workspace.CurrentCamera
+	local v3none = Vector3.new()
+	local v3zero = Vector3.new(0, 0, 0)
+	local v3inf = Vector3.new(9e9, 9e9, 9e9)
+
+	local controlModule = require(LocalPlayer.PlayerScripts:WaitForChild("PlayerModule"):WaitForChild("ControlModule"))
+	local bv = Instance.new("BodyVelocity")
+	bv.Name = velocityHandlerName
+	bv.Parent = root
+	bv.MaxForce = v3zero
+	bv.Velocity = v3zero
+
+	local bg = Instance.new("BodyGyro")
+	bg.Name = gyroHandlerName
+	bg.Parent = root
+	bg.MaxTorque = v3inf
+	bg.P = 1000
+	bg.D = 50
+
+	mfly1 = LocalPlayer.CharacterAdded:Connect(function()
+		local newRoot = getRoot(LocalPlayer.Character)
+		if not newRoot then return end
+		local nbv = Instance.new("BodyVelocity")
+		nbv.Name = velocityHandlerName
+		nbv.Parent = newRoot
+		nbv.MaxForce = v3zero
+		nbv.Velocity = v3zero
+
+		local nbg = Instance.new("BodyGyro")
+		nbg.Name = gyroHandlerName
+		nbg.Parent = newRoot
+		nbg.MaxTorque = v3inf
+		nbg.P = 1000
+		nbg.D = 50
+	end)
+
+	mfly2 = RunService.RenderStepped:Connect(function()
+		root = getRoot(LocalPlayer.Character)
+		camera = workspace.CurrentCamera
+		if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildWhichIsA("Humanoid") and root and root:FindFirstChild(velocityHandlerName) and root:FindFirstChild(gyroHandlerName) then
+			local VelocityHandler = root:FindFirstChild(velocityHandlerName)
+			local GyroHandler = root:FindFirstChild(gyroHandlerName)
+
+			VelocityHandler.MaxForce = v3inf
+			GyroHandler.MaxTorque = v3inf
+			GyroHandler.CFrame = camera.CoordinateFrame
+			VelocityHandler.Velocity = v3none
+
+			local direction = controlModule:GetMoveVector()
+			if direction.X ~= 0 then
+				VelocityHandler.Velocity = VelocityHandler.Velocity + camera.CFrame.RightVector * (direction.X * (vehicleflyspeed * 50))
+			end
+			if direction.Z ~= 0 then
+				VelocityHandler.Velocity = VelocityHandler.Velocity - camera.CFrame.LookVector * (direction.Z * (vehicleflyspeed * 50))
+			end
+		end
+	end)
+end
+
+local function setNoclip(enabled)
+	noclipEnabled = enabled
+	if noclipEnabled then
+		if noclipConn then noclipConn:Disconnect() end
+		noclipConn = RunService.Stepped:Connect(function()
+			local char = LocalPlayer.Character
+			if not char then return end
+
+			for _, part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") and part.CanCollide then
+					noclipParts[part] = true
+					part.CanCollide = false
+				end
+			end
+
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			if hum and hum.SeatPart then
+				local vehicle = hum.SeatPart:FindFirstAncestorWhichIsA("Model") or hum.SeatPart.Parent
+				if vehicle then
+					for _, part in ipairs(vehicle:GetDescendants()) do
+						if part:IsA("BasePart") and part.CanCollide then
+							noclipParts[part] = true
+							part.CanCollide = false
+						end
+					end
+				end
+			end
+		end)
+	else
+		if noclipConn then
+			noclipConn:Disconnect()
+			noclipConn = nil
+		end
+		for part, _ in pairs(noclipParts) do
+			if part and part.Parent and part:IsA("BasePart") then
+				part.CanCollide = true
+			end
+		end
+		table.clear(noclipParts)
+	end
+end
+
+local Palette = {
+	GlassBg = Color3.fromRGB(16, 18, 23),
+	Surface = Color3.fromRGB(255, 255, 255),
+	TextPrimary = Color3.fromRGB(244, 246, 251),
+	TextMuted = Color3.fromRGB(148, 156, 173),
+	Accent = Color3.fromRGB(56, 189, 248),
+	AccentEmerald = Color3.fromRGB(16, 185, 129),
+	PillOff = Color3.fromRGB(48, 53, 66),
+	CloseHover = Color3.fromRGB(244, 63, 94)
+}
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = randomString()
+ScreenGui.ResetOnSpawn = false
+ScreenGui.DisplayOrder = 2147483647
+
+if get_hidden_gui or gethui then
+	local hiddenUI = get_hidden_gui or gethui
+	ScreenGui.Parent = hiddenUI()
+elseif syn and syn.protect_gui then
+	syn.protect_gui(ScreenGui)
+	ScreenGui.Parent = CoreGui
+else
+	ScreenGui.Parent = CoreGui or PlayerGui
+end
+
+local EXPANDED_SIZE = UDim2.new(0, 196, 0, 163)
+local COLLAPSED_SIZE = UDim2.new(0, 108, 0, 32)
+
+local Main = Instance.new("Frame")
+Main.Name = "VFlyAcrylic"
+Main.Parent = ScreenGui
+Main.BackgroundColor3 = Palette.GlassBg
+Main.BackgroundTransparency = 0.14
+Main.BorderSizePixel = 0
+Main.Position = UDim2.new(0, 18, 0.5, -81)
+Main.Size = EXPANDED_SIZE
+Main.Active = true
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 12)
+MainCorner.Parent = Main
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.new(1, 1, 1)
+MainStroke.Transparency = 0.88
+MainStroke.Thickness = 1
+MainStroke.Parent = Main
+
+local Header = Instance.new("Frame")
+Header.Name = "Header"
+Header.Parent = Main
+Header.BackgroundTransparency = 1
+Header.Size = UDim2.new(1, 0, 0, 32)
+
+local Dot = Instance.new("Frame")
+Dot.Parent = Header
+Dot.BackgroundColor3 = Palette.TextMuted
+Dot.BorderSizePixel = 0
+Dot.Position = UDim2.new(0, 12, 0.5, -3)
+Dot.Size = UDim2.new(0, 6, 0, 6)
+local DotRound = Instance.new("UICorner")
+DotRound.CornerRadius = UDim.new(1, 0)
+DotRound.Parent = Dot
+
+local Title = Instance.new("TextLabel")
+Title.Parent = Header
+Title.BackgroundTransparency = 1
+Title.Position = UDim2.new(0, 24, 0, 0)
+Title.Size = UDim2.new(1, -76, 1, 0)
+Title.Font = Enum.Font.GothamBold
+Title.Text = "VFly 飞车"
+Title.TextColor3 = Palette.TextPrimary
+Title.TextSize = 12
+Title.TextXAlignment = Enum.TextXAlignment.Left
+
+local function createCircleAction(iconText, offsetX, hoverBg)
+	local btn = Instance.new("TextButton")
+	btn.Parent = Header
+	btn.BackgroundColor3 = Palette.Surface
+	btn.BackgroundTransparency = 1
+	btn.BorderSizePixel = 0
+	btn.Position = UDim2.new(1, offsetX, 0.5, -10)
+	btn.Size = UDim2.new(0, 20, 0, 20)
+	btn.Font = Enum.Font.GothamBold
+	btn.Text = iconText
+	btn.TextColor3 = Palette.TextMuted
+	btn.TextSize = 12
+	btn.AutoButtonColor = false
+
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(1, 0)
+	c.Parent = btn
+
+	btn.MouseEnter:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.15), {
+			BackgroundColor3 = hoverBg or Palette.Surface,
+			BackgroundTransparency = hoverBg and 0.2 or 0.9,
+			TextColor3 = Palette.TextPrimary
+		}):Play()
+	end)
+	btn.MouseLeave:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.15), {
+			BackgroundTransparency = 1,
+			TextColor3 = Palette.TextMuted
+		}):Play()
+	end)
+	return btn
+end
+
+local MinBtn = createCircleAction("—", -48, nil)
+local CloseBtn = createCircleAction("×", -24, Palette.CloseHover)
+
+local Divider = Instance.new("Frame")
+Divider.Parent = Main
+Divider.BackgroundColor3 = Color3.new(1, 1, 1)
+Divider.BackgroundTransparency = 0.92
+Divider.BorderSizePixel = 0
+Divider.Position = UDim2.new(0, 10, 0, 32)
+Divider.Size = UDim2.new(1, -20, 0, 1)
+
+local Content = Instance.new("Frame")
+Content.Name = "Content"
+Content.Parent = Main
+Content.BackgroundTransparency = 1
+Content.Position = UDim2.new(0, 0, 0, 33)
+Content.Size = UDim2.new(1, 0, 1, -33)
+
+local function updateDot()
+	local targetCol = Palette.TextMuted
+	if FLYING then
+		targetCol = Palette.AccentEmerald
+	elseif noclipEnabled then
+		targetCol = Palette.Accent
+	end
+	TweenService:Create(Dot, TweenInfo.new(0.2), {BackgroundColor3 = targetCol}):Play()
+end
+
+local function createSwitchRow(posY, labelText, activeColor, defaultVal, callback)
+	local row = Instance.new("TextButton")
+	row.Parent = Content
+	row.BackgroundColor3 = Palette.Surface
+	row.BackgroundTransparency = 0.96
+	row.BorderSizePixel = 0
+	row.Position = UDim2.new(0, 10, 0, posY)
+	row.Size = UDim2.new(1, -20, 0, 34)
+	row.Text = ""
+	row.AutoButtonColor = false
+
+	local rc = Instance.new("UICorner")
+	rc.CornerRadius = UDim.new(0, 8)
+	rc.Parent = row
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Parent = row
+	lbl.BackgroundTransparency = 1
+	lbl.Position = UDim2.new(0, 10, 0, 0)
+	lbl.Size = UDim2.new(1, -56, 1, 0)
+	lbl.Font = Enum.Font.GothamMedium
+	lbl.Text = labelText
+	lbl.TextColor3 = Palette.TextPrimary
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+
+	local pill = Instance.new("Frame")
+	pill.Parent = row
+	pill.BackgroundColor3 = defaultVal and activeColor or Palette.PillOff
+	pill.BorderSizePixel = 0
+	pill.Position = UDim2.new(1, -42, 0.5, -9)
+	pill.Size = UDim2.new(0, 32, 0, 18)
+
+	local pc = Instance.new("UICorner")
+	pc.CornerRadius = UDim.new(1, 0)
+	pc.Parent = pill
+
+	local knob = Instance.new("Frame")
+	knob.Parent = pill
+	knob.BackgroundColor3 = Color3.new(1, 1, 1)
+	knob.BorderSizePixel = 0
+	knob.Position = defaultVal and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
+	knob.Size = UDim2.new(0, 14, 0, 14)
+
+	local kc = Instance.new("UICorner")
+	kc.CornerRadius = UDim.new(1, 0)
+	kc.Parent = knob
+
+	local state = defaultVal
+	local function setVisual(s)
+		state = s
+		TweenService:Create(pill, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {
+			BackgroundColor3 = state and activeColor or Palette.PillOff
+		}):Play()
+		TweenService:Create(knob, TweenInfo.new(0.18, Enum.EasingStyle.Quad), {
+			Position = state and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
+		}):Play()
+	end
+
+	row.MouseEnter:Connect(function()
+		TweenService:Create(row, TweenInfo.new(0.15), {BackgroundTransparency = 0.92}):Play()
+	end)
+	row.MouseLeave:Connect(function()
+		TweenService:Create(row, TweenInfo.new(0.15), {BackgroundTransparency = 0.96}):Play()
+	end)
+
+	row.MouseButton1Click:Connect(function()
+		setVisual(not state)
+		if callback then callback(state) end
+		updateDot()
+	end)
+
+	return {
+		SetState = setVisual,
+		GetState = function() return state end
+	}
+end
+
+local vflySwitch = createSwitchRow(8, "飞车模式", Palette.AccentEmerald, false, function(on)
+	if on then
+		if not IsOnMobile then
+			NOFLY()
+			task.wait()
+			sFLY()
+		else
+			mobilefly()
+		end
+	else
+		if not IsOnMobile then
+			NOFLY()
+		else
+			unmobilefly()
+		end
+	end
+end)
+
+local noclipSwitch = createSwitchRow(47, "载具穿墙", Palette.Accent, false, function(on)
+	setNoclip(on)
+end)
+
+local SpeedBoxFrame = Instance.new("Frame")
+SpeedBoxFrame.Parent = Content
+SpeedBoxFrame.BackgroundColor3 = Palette.Surface
+SpeedBoxFrame.BackgroundTransparency = 0.96
+SpeedBoxFrame.BorderSizePixel = 0
+SpeedBoxFrame.Position = UDim2.new(0, 10, 0, 86)
+SpeedBoxFrame.Size = UDim2.new(1, -20, 0, 34)
+
+local SpeedFrameCorner = Instance.new("UICorner")
+SpeedFrameCorner.CornerRadius = UDim.new(0, 8)
+SpeedFrameCorner.Parent = SpeedBoxFrame
+
+local SpeedTitle = Instance.new("TextLabel")
+SpeedTitle.Parent = SpeedBoxFrame
+SpeedTitle.BackgroundTransparency = 1
+SpeedTitle.Position = UDim2.new(0, 10, 0, 0)
+SpeedTitle.Size = UDim2.new(0, 60, 1, 0)
+SpeedTitle.Font = Enum.Font.GothamMedium
+SpeedTitle.Text = "飞行速度"
+SpeedTitle.TextColor3 = Palette.TextPrimary
+SpeedTitle.TextSize = 12
+SpeedTitle.TextXAlignment = Enum.TextXAlignment.Left
+
+local function makeStepperBtn(txt, offsetX)
+	local b = Instance.new("TextButton")
+	b.Parent = SpeedBoxFrame
+	b.BackgroundColor3 = Palette.Surface
+	b.BackgroundTransparency = 0.91
+	b.BorderSizePixel = 0
+	b.Position = UDim2.new(1, offsetX, 0.5, -10)
+	b.Size = UDim2.new(0, 20, 0, 20)
+	b.Font = Enum.Font.GothamBold
+	b.Text = txt
+	b.TextColor3 = Palette.TextPrimary
+	b.TextSize = 13
+	b.AutoButtonColor = false
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 5)
+	c.Parent = b
+
+	b.MouseEnter:Connect(function()
+		TweenService:Create(b, TweenInfo.new(0.15), {BackgroundTransparency = 0.82}):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(b, TweenInfo.new(0.15), {BackgroundTransparency = 0.91}):Play()
+	end)
+	return b
+end
+
+local SubBtn = makeStepperBtn("-", -92)
+local AddBtn = makeStepperBtn("+", -28)
+
+local SpeedInput = Instance.new("TextBox")
+SpeedInput.Parent = SpeedBoxFrame
+SpeedInput.BackgroundColor3 = Color3.new(0, 0, 0)
+SpeedInput.BackgroundTransparency = 0.72
+SpeedInput.BorderSizePixel = 0
+SpeedInput.Position = UDim2.new(1, -68, 0.5, -10)
+SpeedInput.Size = UDim2.new(0, 36, 0, 20)
+SpeedInput.Font = Enum.Font.GothamBold
+SpeedInput.Text = tostring(vehicleflyspeed)
+SpeedInput.TextColor3 = Palette.Accent
+SpeedInput.TextSize = 12
+SpeedInput.ClearTextOnFocus = false
+
+local InputCorner = Instance.new("UICorner")
+InputCorner.CornerRadius = UDim.new(0, 5)
+InputCorner.Parent = SpeedInput
+
+local function updateSpeed(val)
+	local num = tonumber(val)
+	if num and num > 0 then
+		vehicleflyspeed = num
+	end
+	SpeedInput.Text = tostring(vehicleflyspeed)
+end
+
+SpeedInput.FocusLost:Connect(function() updateSpeed(SpeedInput.Text) end)
+SubBtn.MouseButton1Click:Connect(function() updateSpeed(math.max(0.5, vehicleflyspeed - 0.5)) end)
+AddBtn.MouseButton1Click:Connect(function() updateSpeed(vehicleflyspeed + 0.5) end)
+
+local minimized = false
+local animId = 0
+
+MinBtn.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	animId += 1
+	local currentId = animId
+
+	if minimized then
+		Content.Visible = false
+		Divider.Visible = false
+		Title.Text = "VFly"
+		MinBtn.Text = "+"
+		TweenService:Create(Main, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Size = COLLAPSED_SIZE
+		}):Play()
+	else
+		Title.Text = "VFly 飞车"
+		MinBtn.Text = "—"
+		local tw = TweenService:Create(Main, TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Size = EXPANDED_SIZE
+		})
+		tw:Play()
+		tw.Completed:Connect(function()
+			if currentId == animId and not minimized then
+				Content.Visible = true
+				Divider.Visible = true
+			end
+		end)
+	end
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+	if not IsOnMobile then NOFLY() else unmobilefly() end
+	setNoclip(false)
+	ScreenGui:Destroy()
+end)
+
+LocalPlayer.CharacterAdded:Connect(function()
+	if not IsOnMobile then NOFLY() else unmobilefly() end
+	vflySwitch.SetState(false)
+	updateDot()
+end)
+
+do
+	local dragging = false
+	local dragInput = nil
+	local dragStart = Vector3.new()
+	local startPos = UDim2.new()
+
+	Header.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = Main.Position
+
+			local conn
+			conn = input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+					if conn then conn:Disconnect() end
+				end
+			end)
+		end
+	end)
+
+	Header.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput and dragging then
+			local delta = input.Position - dragStart
+			Main.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end

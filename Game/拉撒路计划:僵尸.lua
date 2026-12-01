@@ -217,7 +217,7 @@ end
 local Window = WindUI:CreateWindow({
     Title = "Project Lazarus",
     Icon = "crosshair",
-    Author = "Tailor-Hub",
+    Author = "Tailor Hub",
     Folder = "ProjectLazarus_WindUI",
     Size = UDim2.fromOffset(560, 450),
     Transparent = true,
@@ -239,9 +239,9 @@ Window:EditOpenButton({
 })
 
 local Tabs = {
-    CombatTab   = Window:Tab({ Title = "自瞄", Icon = "crosshair", Desc = "僵尸自瞄与墙体检测" }),
+    CombatTab   = Window:Tab({ Title = "战斗辅助", Icon = "crosshair", Desc = "僵尸自瞄与墙体检测" }),
     WeaponTab   = Window:Tab({ Title = "武器修改", Icon = "zap", Desc = "无限子弹、无限备弹、超快射速与无扩散" }),
-    VisualTab   = Window:Tab({ Title = "透视", Icon = "eye", Desc = "僵尸与独立设施透视、第三人称与视野" }),
+    VisualTab   = Window:Tab({ Title = "透视视觉", Icon = "eye", Desc = "僵尸与独立设施透视、第三人称与视野" }),
     InteractTab = Window:Tab({ Title = "交互与自动", Icon = "wrench", Desc = "战局悬浮监控、自动修窗与设施传送" }),
     PlayerTab   = Window:Tab({ Title = "角色与环境", Icon = "user", Desc = "移速跳跃、穿墙、空气墙与环境优化" }),
 }
@@ -460,6 +460,8 @@ local function RegisterWeaponTable(obj)
         or rawget(obj, "Clip") ~= nil
         or rawget(obj, "MagSize") ~= nil
         or rawget(obj, "StoredAmmo") ~= nil
+        or rawget(obj, "ReserveAmmo") ~= nil
+        or rawget(obj, "StockAmmo") ~= nil
         or rawget(obj, "FireRate") ~= nil
         or rawget(obj, "FireTime") ~= nil
         or rawget(obj, "RPM") ~= nil
@@ -483,19 +485,43 @@ local function RegisterWeaponTable(obj)
     end
 end
 
-local function ScanWeaponEnvOnly()
+local function InspectTableForWeapons(tbl, depth, visited)
+    if type(tbl) ~= "table" or depth > 2 or visited[tbl] then return end
+    visited[tbl] = true
+    RegisterWeaponTable(tbl)
+    for _, v in pairs(tbl) do
+        if type(v) == "table" and not visited[v] then
+            InspectTableForWeapons(v, depth + 1, visited)
+        end
+    end
+end
+
+local function ScanWeaponEnvAndUpvalues()
     if type(getsenv) ~= "function" then return end
     local char = LocalPlayer.Character
     local ss = char and char:FindFirstChild("ServerScript")
-    local ws = ss and ss:FindFirstChild("WeaponScript")
+    local ws = (ss and ss:FindFirstChild("WeaponScript"))
+        or (char and char:FindFirstChild("WeaponScript"))
     if not ws then return end
 
     local ok, env = pcall(getsenv, ws)
     if not ok or type(env) ~= "table" then return end
 
+    local visited = {}
+    local hasUpvalueApi = type(debug) == "table" and type(debug.getupvalues) == "function"
+
     for _, val in pairs(env) do
         if type(val) == "table" then
-            RegisterWeaponTable(val)
+            InspectTableForWeapons(val, 0, visited)
+        elseif type(val) == "function" and hasUpvalueApi then
+            local upOk, ups = pcall(debug.getupvalues, val)
+            if upOk and type(ups) == "table" then
+                for _, upVal in pairs(ups) do
+                    if type(upVal) == "table" then
+                        InspectTableForWeapons(upVal, 0, visited)
+                    end
+                end
+            end
         end
     end
 
@@ -509,8 +535,15 @@ local function ScanWeaponEnvOnly()
     end
 end
 
-local function FullScanWeaponTables()
-    ScanWeaponEnvOnly()
+local lastFullScanTick = 0
+local function FullScanWeaponTables(force)
+    ScanWeaponEnvAndUpvalues()
+    local now = tick()
+    if not force and (now - lastFullScanTick) < 0.45 then
+        return
+    end
+    lastFullScanTick = now
+
     if type(getgc) == "function" then
         local ok, gcList = pcall(getgc, true)
         if ok and type(gcList) == "table" then
@@ -523,7 +556,7 @@ end
 
 local function ApplyWeaponModifications()
     if #CachedWeaponTables == 0 then
-        FullScanWeaponTables()
+        FullScanWeaponTables(true)
     end
 
     for i = #CachedWeaponTables, 1, -1 do
@@ -546,6 +579,8 @@ local function ApplyWeaponModifications()
                 if type(rawget(tbl, "StoredAmmo")) == "number" then tbl.StoredAmmo = maxRes end
                 if type(rawget(tbl, "ReserveAmmo")) == "number" then tbl.ReserveAmmo = maxRes end
                 if type(rawget(tbl, "Reserve")) == "number" then tbl.Reserve = maxRes end
+                if type(rawget(tbl, "StockAmmo")) == "number" then tbl.StockAmmo = maxRes end
+                if type(rawget(tbl, "ExtraAmmo")) == "number" then tbl.ExtraAmmo = maxRes end
                 if type(rawget(tbl, "Pool")) == "number" then tbl.Pool = maxRes end
             end
 
@@ -579,10 +614,15 @@ local function ApplyWeaponModifications()
             end
         end
     end
+end
 
-    if State.NoSpread then
-        ScanWeaponEnvOnly()
-    end
+local function OnWeaponChangedEvent()
+    if not IsAnyWeaponModActive() then return end
+    task.defer(function()
+        if not IsAnyWeaponModActive() then return end
+        FullScanWeaponTables(false)
+        ApplyWeaponModifications()
+    end)
 end
 
 local WeaponLoopRunning = false
@@ -591,40 +631,42 @@ local function UpdateWeaponModLoop()
         ApplyWeaponModifications()
         WeaponLoopRunning = false
         DisconnectKey("WeaponHooks")
+        DisconnectKey("WeaponCameraHook")
         return
     end
 
-    if #CachedWeaponTables == 0 then
-        FullScanWeaponTables()
-    else
-        ScanWeaponEnvOnly()
-    end
+    FullScanWeaponTables(true)
     ApplyWeaponModifications()
 
     if not Connections.WeaponHooks then
         Connections.WeaponHooks = {}
-        local function bindCharWeaponHooks(char)
-            if not char then return end
-            table.insert(Connections.WeaponHooks, char.ChildAdded:Connect(function()
-                if IsAnyWeaponModActive() then
-                    task.defer(function()
-                        ScanWeaponEnvOnly()
-                        ApplyWeaponModifications()
-                    end)
-                end
-            end))
+
+        local function bindCameraViewmodelHook(cam)
+            DisconnectKey("WeaponCameraHook")
+            if not cam then return end
+            Connections.WeaponCameraHook = cam.ChildAdded:Connect(OnWeaponChangedEvent)
         end
 
-        if LocalPlayer.Character then
-            bindCharWeaponHooks(LocalPlayer.Character)
+        bindCameraViewmodelHook(Workspace.CurrentCamera)
+        table.insert(Connections.WeaponHooks, Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+            bindCameraViewmodelHook(Workspace.CurrentCamera)
+        end))
+
+        local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+        if backpack then
+            table.insert(Connections.WeaponHooks, backpack.ChildAdded:Connect(OnWeaponChangedEvent))
         end
-        table.insert(Connections.WeaponHooks, LocalPlayer.CharacterAdded:Connect(function(newChar)
+
+        table.insert(Connections.WeaponHooks, LocalPlayer.CharacterAdded:Connect(function()
             task.wait(1.2)
             table.clear(CachedWeaponTables)
             if IsAnyWeaponModActive() then
-                FullScanWeaponTables()
+                FullScanWeaponTables(true)
                 ApplyWeaponModifications()
-                bindCharWeaponHooks(newChar)
+                local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+                if bp and Connections.WeaponHooks then
+                    table.insert(Connections.WeaponHooks, bp.ChildAdded:Connect(OnWeaponChangedEvent))
+                end
             end
         end))
     end
@@ -634,6 +676,7 @@ local function UpdateWeaponModLoop()
 
     task.spawn(function()
         while IsAnyWeaponModActive() do
+            ScanWeaponEnvAndUpvalues()
             ApplyWeaponModifications()
             task.wait(0.2)
         end
@@ -643,7 +686,7 @@ end
 
 Tabs.WeaponTab:Toggle({
     Title = "无限子弹 (弹匣不减)",
-    Desc = "锁定当前武器弹匣内子弹数量",
+    Desc = "锁定当前武器弹匣内子弹数量（换枪自动生效）",
     Value = false,
     Callback = function(state)
         State.InfAmmo = state
@@ -653,7 +696,7 @@ Tabs.WeaponTab:Toggle({
 
 Tabs.WeaponTab:Toggle({
     Title = "无限备弹 (Reserve Ammo)",
-    Desc = "锁定当前武器后备弹药上限",
+    Desc = "锁定当前武器后备弹药上限（换枪自动生效）",
     Value = false,
     Callback = function(state)
         State.InfReserve = state
@@ -696,7 +739,7 @@ Tabs.WeaponTab:Button({
     Title = "立即补满当前武器弹药",
     Desc = "刷新武器表并触发 LocalizeScript.AmmoRefill",
     Callback = function()
-        FullScanWeaponTables()
+        FullScanWeaponTables(true)
         local prevAmmo, prevRes = State.InfAmmo, State.InfReserve
         State.InfAmmo = true
         State.InfReserve = true

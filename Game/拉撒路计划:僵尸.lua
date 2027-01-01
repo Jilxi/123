@@ -1,18 +1,17 @@
--- open src
 local cloneref = cloneref or function(obj) return obj end
 
-local Players = cloneref(game:GetService("Players"))
-local RunService = cloneref(game:GetService("RunService"))
-local Workspace = cloneref(game:GetService("Workspace"))
-local Lighting = cloneref(game:GetService("Lighting"))
-local UserInputService = cloneref(game:GetService("UserInputService"))
+local Players            = cloneref(game:GetService("Players"))
+local RunService         = cloneref(game:GetService("RunService"))
+local Workspace          = cloneref(game:GetService("Workspace"))
+local Lighting           = cloneref(game:GetService("Lighting"))
+local UserInputService   = cloneref(game:GetService("UserInputService"))
 local VirtualInputManager = cloneref(game:GetService("VirtualInputManager"))
-local CoreGui = cloneref(game:GetService("CoreGui"))
+local CoreGui            = cloneref(game:GetService("CoreGui"))
 
 local LocalPlayer = Players.LocalPlayer
-local Camera = Workspace.CurrentCamera
+local Camera      = Workspace.CurrentCamera
 
-local BaddiesFolder = Workspace:WaitForChild("Baddies")
+local BaddiesFolder  = Workspace:WaitForChild("Baddies")
 local InteractFolder = Workspace:WaitForChild("Interact")
 
 local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
@@ -28,9 +27,9 @@ local FacilityList = {
     { Key = "PowerSwitch",          Label = "总电源开关 (PowerSwitch)",  Color = Color3.fromRGB(56, 189, 248) },
 }
 
-local FacilityByKey = {}
+local FacilityByKey      = {}
 local FacilityLabelToKey = {}
-local FacilityLabels = {}
+local FacilityLabels     = {}
 for _, info in ipairs(FacilityList) do
     FacilityByKey[info.Key] = info
     FacilityLabelToKey[info.Label] = info.Key
@@ -53,15 +52,16 @@ local State = {
     NoSpread = false,
 
     ZombieESP = false,
+    ZombieESPMax = 48,
     FacilityESP = {
-        ["Juggernog"] = false,
-        ["Speed Cola"] = false,
-        ["Quick Revive"] = false,
+        ["Juggernog"]            = false,
+        ["Speed Cola"]           = false,
+        ["Quick Revive"]         = false,
         ["Double Tap Root Beer"] = false,
-        ["Mule Kick"] = false,
-        ["MysteryBox"] = false,
-        ["Pack-a-Punch"] = false,
-        ["PowerSwitch"] = false,
+        ["Mule Kick"]            = false,
+        ["MysteryBox"]           = false,
+        ["Pack-a-Punch"]         = false,
+        ["PowerSwitch"]          = false,
     },
     ThirdPerson = false,
     ThirdPersonDist = 10,
@@ -85,92 +85,282 @@ local State = {
 }
 
 local Connections = {}
-local OriginalWalls = setmetatable({}, { __mode = "k" })
-local ZombieESPObjects = setmetatable({}, { __mode = "k" })
-local FacilityESPObjects = {}
-local CachedWeaponTables = {}
-local OriginalWeaponStats = setmetatable({}, { __mode = "k" })
-local SavedCFrame = nil
-
-local OriginalLighting = {
-    Brightness = Lighting.Brightness,
-    ClockTime = Lighting.ClockTime,
-    FogEnd = Lighting.FogEnd,
-    GlobalShadows = Lighting.GlobalShadows,
-}
 
 local function DisconnectKey(key)
     local conn = Connections[key]
     if not conn then return end
-    if typeof(conn) == "table" then
+    if type(conn) == "table" then
         for _, c in pairs(conn) do
-            if c and c.Disconnect then
+            if type(c) == "table" and type(c.Disconnect) == "function" then
+                c:Disconnect()
+            elseif typeof(c) == "RBXScriptConnection" then
                 c:Disconnect()
             end
         end
-    elseif conn.Disconnect then
+    elseif type(conn.Disconnect) == "function" then
         conn:Disconnect()
     end
     Connections[key] = nil
 end
 
+local function Track(key, conn)
+    local list = Connections[key]
+    if not list then
+        list = {}
+        Connections[key] = list
+    end
+    list[#list + 1] = conn
+    return conn
+end
+
+local now = os.clock
+
 local SharedRayParams = RaycastParams.new()
 SharedRayParams.FilterType = Enum.RaycastFilterType.Exclude
 SharedRayParams.IgnoreWater = true
 
+local rayIgnoreDirty = true
+local rayIgnoreList  = {}
+
 local function RefreshRayIgnoreList()
-    local ignoreList = { Workspace.CurrentCamera, BaddiesFolder }
+    local n = 0
+    n = n + 1; rayIgnoreList[n] = Workspace.CurrentCamera
+    n = n + 1; rayIgnoreList[n] = BaddiesFolder
     if LocalPlayer.Character then
-        table.insert(ignoreList, LocalPlayer.Character)
+        n = n + 1; rayIgnoreList[n] = LocalPlayer.Character
     end
     local ignoreFolder = Workspace:FindFirstChild("Ignore")
     if ignoreFolder then
-        table.insert(ignoreList, ignoreFolder)
+        n = n + 1; rayIgnoreList[n] = ignoreFolder
     end
-    SharedRayParams.FilterDescendantsInstances = ignoreList
+    for i = #rayIgnoreList, n + 1, -1 do
+        rayIgnoreList[i] = nil
+    end
+    SharedRayParams.FilterDescendantsInstances = rayIgnoreList
+    rayIgnoreDirty = false
 end
 
 local function IsPartVisible(targetPart, targetModel, origin)
-    local direction = targetPart.Position - origin
-    local result = Workspace:Raycast(origin, direction, SharedRayParams)
-    if not result then
-        return true
-    end
+    local result = Workspace:Raycast(origin, targetPart.Position - origin, SharedRayParams)
+    if not result then return true end
     return targetModel ~= nil and result.Instance:IsDescendantOf(targetModel)
 end
 
-local function GetClosestZombieInFOV(preferredPart, useWallCheck)
-    local cam = Workspace.CurrentCamera
-    if not cam then return nil end
+local ZombieRecs  = {}
+local ZombieArray = {}
+local ZombieCount = 0
 
-    local vp = cam.ViewportSize
-    local centerX, centerY = vp.X * 0.5, vp.Y * 0.5
-    local origin = cam.CFrame.Position
-    local shortestDist = State.AimbotFOV
-    local bestTarget = nil
+local ZombieHLCount = 0
+local CreateZombieHighlight, DestroyZombieHighlight
+local HUDZombieDirty = true
 
-    if useWallCheck then
-        RefreshRayIgnoreList()
+local function BuildRecord(model)
+    local rec = {
+        Model = model,
+        Hum   = model:FindFirstChildOfClass("Humanoid"),
+        Head  = model:FindFirstChild("Head"),
+        Torso = model:FindFirstChild("Torso"),
+        Root  = model:FindFirstChild("HumanoidRootPart"),
+        Idx   = 0,
+    }
+    rec.Idx = #ZombieArray + 1
+    ZombieArray[rec.Idx] = rec
+    ZombieRecs[model] = rec
+    return rec
+end
+
+local function DropRecord(model)
+    local rec = ZombieRecs[model]
+    if not rec then return end
+    ZombieRecs[model] = nil
+    local i, last = rec.Idx, #ZombieArray
+    if i and i >= 1 and i <= last then
+        local moved = ZombieArray[last]
+        ZombieArray[i] = moved
+        ZombieArray[last] = nil
+        if moved and moved ~= rec then
+            moved.Idx = i
+        end
+    end
+    rec.Idx = nil
+    rec.Model = nil
+    rec.Hum, rec.Head, rec.Torso, rec.Root = nil, nil, nil, nil
+end
+
+local function EnsureRecordParts(rec)
+    local m = rec.Model
+    if not m or not m.Parent then return false end
+    if not rec.Hum then rec.Hum = m:FindFirstChildOfClass("Humanoid") end
+    if not rec.Head then rec.Head = m:FindFirstChild("Head") end
+    if not rec.Torso then rec.Torso = m:FindFirstChild("Torso") end
+    if not rec.Root then rec.Root = m:FindFirstChild("HumanoidRootPart") end
+    return rec.Hum ~= nil
+end
+
+local function BootstrapZombieCache()
+    for _, model in ipairs(BaddiesFolder:GetChildren()) do
+        if not ZombieRecs[model] then
+            BuildRecord(model)
+        end
+    end
+    ZombieCount = #BaddiesFolder:GetChildren()
+end
+
+BootstrapZombieCache()
+
+Track("ZombieCache", BaddiesFolder.ChildAdded:Connect(function(model)
+    ZombieCount = ZombieCount + 1
+    if not ZombieRecs[model] then
+        BuildRecord(model)
+    end
+    if State.ZombieESP and ZombieHLCount < State.ZombieESPMax then
+        CreateZombieHighlight(model)
+    end
+    if State.StatusHUD then
+        HUDZombieDirty = true
+    end
+end))
+
+Track("ZombieCache", BaddiesFolder.ChildRemoved:Connect(function(model)
+    ZombieCount = math.max(ZombieCount - 1, 0)
+    DropRecord(model)
+    DestroyZombieHighlight(model)
+    if State.StatusHUD then
+        HUDZombieDirty = true
+    end
+end))
+
+task.spawn(function()
+    while true do
+        task.wait(3)
+        for i = #ZombieArray, 1, -1 do
+            local rec = ZombieArray[i]
+            if rec and (not rec.Model or not rec.Model.Parent) then
+                DropRecord(rec.Model)
+            end
+        end
+    end
+end)
+
+Track("RayIgnore", LocalPlayer.CharacterAdded:Connect(function()
+    rayIgnoreDirty = true
+end))
+Track("RayIgnore", Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+    rayIgnoreDirty = true
+end))
+
+local FOVCircle
+local hasDrawing = pcall(function()
+    FOVCircle = Drawing.new("Circle")
+    FOVCircle.Thickness = 1.5
+    FOVCircle.NumSides = 64
+    FOVCircle.Radius = State.AimbotFOV
+    FOVCircle.Filled = false
+    FOVCircle.Color = Color3.fromRGB(56, 189, 248)
+    FOVCircle.Transparency = 0.85
+    FOVCircle.Visible = false
+end)
+
+local lastFovRadius, lastFovX, lastFovY, lastFovVisible = -1, -1, -1, nil
+
+local function SyncFOVCircle()
+    if not (hasDrawing and FOVCircle) then return end
+
+    local visible = State.ShowFOV and true or false
+    if visible ~= lastFovVisible then
+        lastFovVisible = visible
+        FOVCircle.Visible = visible
+    end
+    if not visible then return end
+
+    if State.AimbotFOV ~= lastFovRadius then
+        lastFovRadius = State.AimbotFOV
+        FOVCircle.Radius = State.AimbotFOV
     end
 
-    for _, zombie in ipairs(BaddiesFolder:GetChildren()) do
-        local hum = zombie:FindFirstChildOfClass("Humanoid")
-        if hum and hum.Health > 0 then
-            local targetPart = zombie:FindFirstChild(preferredPart)
-                or zombie:FindFirstChild("Head")
-                or zombie:FindFirstChild("Torso")
-                or zombie:FindFirstChild("HumanoidRootPart")
+    local cam = Workspace.CurrentCamera
+    if cam then
+        local vp = cam.ViewportSize
+        local cx, cy = vp.X * 0.5, vp.Y * 0.5
+        if cx ~= lastFovX or cy ~= lastFovY then
+            lastFovX, lastFovY = cx, cy
+            FOVCircle.Position = Vector2.new(cx, cy)
+        end
+    end
+end
 
-            if targetPart then
-                local screenPos, onScreen = cam:WorldToViewportPoint(targetPart.Position)
-                if onScreen and screenPos.Z > 0 then
-                    local dx = screenPos.X - centerX
-                    local dy = screenPos.Y - centerY
-                    local dist = math.sqrt(dx * dx + dy * dy)
-                    if dist <= shortestDist then
-                        if not useWallCheck or IsPartVisible(targetPart, zombie, origin) then
-                            shortestDist = dist
-                            bestTarget = targetPart
+local viewportConn
+local function BindViewportSignal()
+    if viewportConn then viewportConn:Disconnect() end
+    local cam = Workspace.CurrentCamera
+    if cam then
+        viewportConn = cam:GetPropertyChangedSignal("ViewportSize"):Connect(SyncFOVCircle)
+    end
+end
+BindViewportSignal()
+Track("FovViewport", Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+    rayIgnoreDirty = true
+    BindViewportSignal()
+end))
+
+local ACQUIRE_INTERVAL = 1 / 30
+local MAX_CANDIDATES   = 6
+local MAX_RAY_CHECK    = 4
+
+local candPart, candRec, candDist = {}, {}, {}
+for i = 1, MAX_CANDIDATES do
+    candPart[i], candRec[i], candDist[i] = nil, nil, math.huge
+end
+
+local function AcquireTarget(preferredPart, useWallCheck)
+    local cam = Workspace.CurrentCamera
+    if not cam then return nil, nil end
+    if rayIgnoreDirty then RefreshRayIgnoreList() end
+
+    local vp = cam.ViewportSize
+    local cx, cy = vp.X * 0.5, vp.Y * 0.5
+    local fovSq = State.AimbotFOV * State.AimbotFOV
+    local origin = cam.CFrame.Position
+
+    local n = 0
+    for i = #ZombieArray, 1, -1 do
+        local rec = ZombieArray[i]
+        if rec and rec.Model then
+            if not rec.Hum or (not rec.Head and not rec.Torso and not rec.Root) then
+                EnsureRecordParts(rec)
+            end
+            local hum = rec.Hum
+            if hum and hum.Health > 0 then
+                local part = nil
+                if preferredPart == "Head" then part = rec.Head
+                elseif preferredPart == "Torso" then part = rec.Torso
+                elseif preferredPart == "HumanoidRootPart" then part = rec.Root
+                end
+                if not part then
+                    part = rec.Head or rec.Torso or rec.Root
+                end
+                if part then
+                    local sp, onScreen = cam:WorldToViewportPoint(part.Position)
+                    if onScreen and sp.Z > 0 then
+                        local dx, dy = sp.X - cx, sp.Y - cy
+                        local d = dx * dx + dy * dy
+                        if d <= fovSq then
+                            local accept = false
+                            if n < MAX_CANDIDATES then
+                                n = n + 1
+                                accept = true
+                            elseif d < candDist[n] then
+                                accept = true
+                            end
+                            if accept then
+                                local j = n
+                                while j > 1 and candDist[j - 1] > d do
+                                    candPart[j], candRec[j], candDist[j] =
+                                        candPart[j - 1], candRec[j - 1], candDist[j - 1]
+                                    j = j - 1
+                                end
+                                candPart[j], candRec[j], candDist[j] = part, rec, d
+                            end
                         end
                     end
                 end
@@ -178,10 +368,67 @@ local function GetClosestZombieInFOV(preferredPart, useWallCheck)
         end
     end
 
-    return bestTarget
+    if n == 0 then return nil, nil end
+    if not useWallCheck then
+        return candPart[1], candRec[1]
+    end
+
+    local limit = math.min(n, MAX_RAY_CHECK)
+    for i = 1, limit do
+        local rec = candRec[i]
+        if rec and rec.Model and IsPartVisible(candPart[i], rec.Model, origin) then
+            return candPart[i], rec
+        end
+    end
+    return nil, nil
 end
 
-local function TriggerWeaponFire()
+local AimbotTarget, AimbotTargetRec = nil, nil
+local lastAcquireAt  = 0
+local lastAutoFireAt = 0
+local TriggerWeaponFire
+
+local function UpdateAimbotLoop()
+    DisconnectKey("AimbotRender")
+    SyncFOVCircle()
+    AimbotTarget, AimbotTargetRec = nil, nil
+
+    if not State.Aimbot then
+        return
+    end
+
+    Connections.AimbotRender = RunService.RenderStepped:Connect(function()
+        local cam = Workspace.CurrentCamera
+        if not cam then return end
+
+        local t = now()
+        if t - lastAcquireAt >= ACQUIRE_INTERVAL then
+            lastAcquireAt = t
+            AimbotTarget, AimbotTargetRec = AcquireTarget(State.AimbotPart, State.AimbotWallCheck)
+        end
+
+        if State.ShowFOV and hasDrawing and FOVCircle then
+            SyncFOVCircle()
+        end
+
+        local target = AimbotTarget
+        if target and target.Parent and AimbotTargetRec and AimbotTargetRec.Hum
+            and AimbotTargetRec.Hum.Health > 0 then
+            local camPos = cam.CFrame.Position
+            cam.CFrame = cam.CFrame:Lerp(CFrame.lookAt(camPos, target.Position),
+                math.clamp(State.AimbotSmooth, 0.05, 1))
+
+            if State.AimbotAutoFire and (t - lastAutoFireAt) >= 0.08 then
+                lastAutoFireAt = t
+                TriggerWeaponFire()
+            end
+        else
+            AimbotTarget, AimbotTargetRec = nil, nil
+        end
+    end)
+end
+
+TriggerWeaponFire = function()
     local char = LocalPlayer.Character
     if not char then return end
 
@@ -201,16 +448,18 @@ local function TriggerWeaponFire()
         end
     end
 
-    local cam = Workspace.CurrentCamera
-    if not firedViaEnv and cam then
-        local vp = cam.ViewportSize
-        local cx, cy = vp.X * 0.5, vp.Y * 0.5
-        pcall(function()
-            VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true, game, 1)
-            task.defer(function()
-                VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
+    if not firedViaEnv then
+        local cam = Workspace.CurrentCamera
+        if cam then
+            local vp = cam.ViewportSize
+            local cx, cy = vp.X * 0.5, vp.Y * 0.5
+            pcall(function()
+                VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true, game, 1)
+                task.defer(function()
+                    VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
+                end)
             end)
-        end)
+        end
     end
 end
 
@@ -248,73 +497,9 @@ local Tabs = {
 
 Tabs.CombatTab:Section({ Title = "自动瞄准 (Aimbot)" })
 
-local FOVCircle
-local hasDrawing = pcall(function()
-    FOVCircle = Drawing.new("Circle")
-    FOVCircle.Thickness = 1.5
-    FOVCircle.NumSides = 64
-    FOVCircle.Radius = State.AimbotFOV
-    FOVCircle.Filled = false
-    FOVCircle.Color = Color3.fromRGB(56, 189, 248)
-    FOVCircle.Transparency = 0.85
-    FOVCircle.Visible = false
-end)
-
-local function SyncFOVCircle()
-    if not (hasDrawing and FOVCircle) then return end
-    FOVCircle.Visible = State.ShowFOV
-    FOVCircle.Radius = State.AimbotFOV
-    local cam = Workspace.CurrentCamera
-    if cam and State.ShowFOV then
-        local vp = cam.ViewportSize
-        FOVCircle.Position = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
-    end
-end
-
-local lastAutoFireTick = 0
-local function UpdateAimbotLoop()
-    DisconnectKey("AimbotLoop")
-    DisconnectKey("FOVViewportConn")
-    SyncFOVCircle()
-
-    if not State.Aimbot then
-        if State.ShowFOV and Workspace.CurrentCamera then
-            Connections.FOVViewportConn = Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(SyncFOVCircle)
-        end
-        return
-    end
-
-    Connections.AimbotLoop = RunService.RenderStepped:Connect(function()
-        local cam = Workspace.CurrentCamera
-        if not cam then return end
-
-        if hasDrawing and FOVCircle and State.ShowFOV then
-            local vp = cam.ViewportSize
-            FOVCircle.Position = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
-            FOVCircle.Radius = State.AimbotFOV
-        end
-
-        local char = LocalPlayer.Character
-        local hum = char and char:FindFirstChildOfClass("Humanoid")
-        if hum and hum.Health > 0 then
-            local target = GetClosestZombieInFOV(State.AimbotPart, State.AimbotWallCheck)
-            if target then
-                local camPos = cam.CFrame.Position
-                local goalCFrame = CFrame.lookAt(camPos, target.Position)
-                cam.CFrame = cam.CFrame:Lerp(goalCFrame, math.clamp(State.AimbotSmooth, 0.05, 1))
-
-                if State.AimbotAutoFire and (tick() - lastAutoFireTick) >= 0.08 then
-                    lastAutoFireTick = tick()
-                    TriggerWeaponFire()
-                end
-            end
-        end
-    end)
-end
-
 Tabs.CombatTab:Toggle({
     Title = "启用僵尸自瞄",
-    Desc = "自动锁定 FOV 范围内的僵尸",
+    Desc = "自动锁定 FOV 范围内的僵尸（30Hz 取目标，画面仍逐帧平滑）",
     Value = false,
     Callback = function(state)
         State.Aimbot = state
@@ -324,7 +509,7 @@ Tabs.CombatTab:Toggle({
 
 Tabs.CombatTab:Toggle({
     Title = "自瞄墙体检测 (Wall Check)",
-    Desc = "跳过墙壁与未开启门障后方的僵尸",
+    Desc = "只对最近的 4 个候选各打一条射线，避免每帧上百次射线",
     Value = true,
     Callback = function(state)
         State.AimbotWallCheck = state
@@ -345,7 +530,7 @@ Tabs.CombatTab:Toggle({
     Value = false,
     Callback = function(state)
         State.ShowFOV = state
-        UpdateAimbotLoop()
+        SyncFOVCircle()
     end
 })
 
@@ -385,77 +570,26 @@ local SpreadKeys = {
     "CurrentSpread", "CurSpread", "CrosshairSpread",
 }
 
+local MAX_WEAPON_TABLES = 64
+
+local WeaponBackup = setmetatable({}, { __mode = "k" })
+local WeaponList   = {}
+local WeaponListN  = 0
+
 local function IsAnyWeaponModActive()
-    return State.InfAmmo
-        or State.InfReserve
-        or State.RapidFire
-        or State.NoSpread
+    return State.InfAmmo or State.InfReserve or State.RapidFire or State.NoSpread
 end
 
 local function ZeroSpreadValue(val)
     local t = typeof(val)
-    if t == "number" then
-        return 0
-    elseif t == "Vector3" then
-        return Vector3.zero
-    elseif t == "Vector2" then
-        return Vector2.new(0, 0)
-    end
+    if t == "number" then return 0
+    elseif t == "Vector3" then return Vector3.zero
+    elseif t == "Vector2" then return Vector2.new(0, 0) end
     return nil
 end
 
-local function BackupAndZeroSpread(tbl, backupStore)
-    for _, key in ipairs(SpreadKeys) do
-        local cur = rawget(tbl, key)
-        if cur ~= nil then
-            if type(cur) == "table" then
-                if not backupStore[key] then
-                    local subBackup = {}
-                    for sk, sv in pairs(cur) do
-                        if ZeroSpreadValue(sv) ~= nil then
-                            subBackup[sk] = sv
-                        end
-                    end
-                    backupStore[key] = subBackup
-                end
-                for sk, sv in pairs(cur) do
-                    local z = ZeroSpreadValue(sv)
-                    if z ~= nil then
-                        cur[sk] = z
-                    end
-                end
-            else
-                local z = ZeroSpreadValue(cur)
-                if z ~= nil then
-                    if backupStore[key] == nil then
-                        backupStore[key] = cur
-                    end
-                    tbl[key] = z
-                end
-            end
-        end
-    end
-end
-
-local function RestoreSpread(tbl, backupStore)
-    if not backupStore then return end
-    for key, origVal in pairs(backupStore) do
-        local cur = rawget(tbl, key)
-        if type(origVal) == "table" and type(cur) == "table" then
-            for sk, sv in pairs(origVal) do
-                cur[sk] = sv
-            end
-        elseif cur ~= nil then
-            tbl[key] = origVal
-        end
-    end
-    table.clear(backupStore)
-end
-
-local function RegisterWeaponTable(obj)
-    if type(obj) ~= "table" or OriginalWeaponStats[obj] then return end
-
-    local hasWeaponSignature = rawget(obj, "Ammo") ~= nil
+local function HasWeaponSignature(obj)
+    return rawget(obj, "Ammo") ~= nil
         or rawget(obj, "Mag") ~= nil
         or rawget(obj, "Clip") ~= nil
         or rawget(obj, "MagSize") ~= nil
@@ -468,57 +602,76 @@ local function RegisterWeaponTable(obj)
         or rawget(obj, "Spread") ~= nil
         or rawget(obj, "HipSpread") ~= nil
         or rawget(obj, "AimSpread") ~= nil
-
-    if hasWeaponSignature then
-        table.insert(CachedWeaponTables, obj)
-        OriginalWeaponStats[obj] = {
-            FireRate = rawget(obj, "FireRate"),
-            RPM = rawget(obj, "RPM"),
-            FireTime = rawget(obj, "FireTime"),
-            Delay = rawget(obj, "Delay"),
-            FireDelay = rawget(obj, "FireDelay"),
-            Auto = rawget(obj, "Auto"),
-            Automatic = rawget(obj, "Automatic"),
-            Semi = rawget(obj, "Semi"),
-            SpreadBackup = {},
-        }
-    end
 end
 
-local function InspectTableForWeapons(tbl, depth, visited)
-    if type(tbl) ~= "table" or depth > 2 or visited[tbl] then return end
-    visited[tbl] = true
+local function RegisterWeaponTable(obj)
+    if type(obj) ~= "table" or WeaponBackup[obj] then return end
+    if not HasWeaponSignature(obj) then return end
+
+    if WeaponListN >= MAX_WEAPON_TABLES then
+        for _ = 1, 16 do
+            local old = table.remove(WeaponList, 1)
+            if old then WeaponBackup[old] = nil end
+            WeaponListN = WeaponListN - 1
+        end
+    end
+
+    WeaponBackup[obj] = {
+        FireRate = rawget(obj, "FireRate"),
+        RPM = rawget(obj, "RPM"),
+        FireTime = rawget(obj, "FireTime"),
+        Delay = rawget(obj, "Delay"),
+        FireDelay = rawget(obj, "FireDelay"),
+        Auto = rawget(obj, "Auto"),
+        Automatic = rawget(obj, "Automatic"),
+        Semi = rawget(obj, "Semi"),
+        SpreadBackup = {},
+    }
+    WeaponListN = WeaponListN + 1
+    WeaponList[WeaponListN] = obj
+end
+
+local scanVisited = {}
+local function InspectTableForWeapons(tbl, depth)
+    if type(tbl) ~= "table" or depth > 2 or scanVisited[tbl] then return end
+    scanVisited[tbl] = true
     RegisterWeaponTable(tbl)
     for _, v in pairs(tbl) do
-        if type(v) == "table" and not visited[v] then
-            InspectTableForWeapons(v, depth + 1, visited)
+        if type(v) == "table" and not scanVisited[v] then
+            InspectTableForWeapons(v, depth + 1)
         end
     end
 end
 
-local function ScanWeaponEnvAndUpvalues()
+local discoverCooldown = 0
+local hasUpvalueApi = type(debug) == "table" and type(debug.getupvalues) == "function"
+
+local function DiscoverWeaponTables(force)
     if type(getsenv) ~= "function" then return end
+    local t = now()
+    if not force and t < discoverCooldown then return end
+    discoverCooldown = t + 1.5
+
     local char = LocalPlayer.Character
-    local ss = char and char:FindFirstChild("ServerScript")
-    local ws = (ss and ss:FindFirstChild("WeaponScript"))
-        or (char and char:FindFirstChild("WeaponScript"))
+    if not char then return end
+    local ss = char:FindFirstChild("ServerScript")
+    local ws = (ss and ss:FindFirstChild("WeaponScript")) or char:FindFirstChild("WeaponScript")
     if not ws then return end
 
     local ok, env = pcall(getsenv, ws)
     if not ok or type(env) ~= "table" then return end
 
-    local visited = {}
-    local hasUpvalueApi = type(debug) == "table" and type(debug.getupvalues) == "function"
+    table.clear(scanVisited)
 
     for _, val in pairs(env) do
         if type(val) == "table" then
-            InspectTableForWeapons(val, 0, visited)
+            InspectTableForWeapons(val, 0)
         elseif type(val) == "function" and hasUpvalueApi then
             local upOk, ups = pcall(debug.getupvalues, val)
             if upOk and type(ups) == "table" then
                 for _, upVal in pairs(ups) do
                     if type(upVal) == "table" then
-                        InspectTableForWeapons(upVal, 0, visited)
+                        InspectTableForWeapons(upVal, 0)
                     end
                 end
             end
@@ -533,156 +686,203 @@ local function ScanWeaponEnvAndUpvalues()
             end
         end
     end
+
+    table.clear(scanVisited)
 end
 
-local lastFullScanTick = 0
-local function FullScanWeaponTables(force)
-    ScanWeaponEnvAndUpvalues()
-    local now = tick()
-    if not force and (now - lastFullScanTick) < 0.45 then
-        return
+local function SetNumRaw(tbl, key, value)
+    if rawget(tbl, key) ~= value then
+        rawset(tbl, key, value)
     end
-    lastFullScanTick = now
+end
 
-    if type(getgc) == "function" then
-        local ok, gcList = pcall(getgc, true)
-        if ok and type(gcList) == "table" then
-            for _, obj in ipairs(gcList) do
-                RegisterWeaponTable(obj)
+local function BackupAndZeroSpread(tbl, backupStore)
+    if not backupStore then return end
+    for i = 1, #SpreadKeys do
+        local key = SpreadKeys[i]
+        local cur = rawget(tbl, key)
+        if cur ~= nil then
+            if type(cur) == "table" then
+                local sub = backupStore[key]
+                if not sub then
+                    sub = {}
+                    for sk, sv in pairs(cur) do
+                        if ZeroSpreadValue(sv) ~= nil then sub[sk] = sv end
+                    end
+                    backupStore[key] = sub
+                end
+                for sk, sv in pairs(cur) do
+                    local z = ZeroSpreadValue(sv)
+                    if z ~= nil and sv ~= z then
+                        cur[sk] = z
+                    end
+                end
+            else
+                local z = ZeroSpreadValue(cur)
+                if z ~= nil then
+                    if backupStore[key] == nil then backupStore[key] = cur end
+                    if cur ~= z then rawset(tbl, key, z) end
+                end
             end
         end
     end
 end
 
-local function ApplyWeaponModifications()
-    if #CachedWeaponTables == 0 then
-        FullScanWeaponTables(true)
+local function RestoreSpread(tbl, backupStore)
+    if not backupStore then return end
+    for key, origVal in pairs(backupStore) do
+        local cur = rawget(tbl, key)
+        if type(origVal) == "table" and type(cur) == "table" then
+            for sk, sv in pairs(origVal) do
+                if cur[sk] ~= sv then cur[sk] = sv end
+            end
+        elseif cur ~= nil and cur ~= origVal then
+            rawset(tbl, key, origVal)
+        end
     end
+    table.clear(backupStore)
+end
 
-    for i = #CachedWeaponTables, 1, -1 do
-        local tbl = CachedWeaponTables[i]
+local function ApplyWeaponModifications()
+    if WeaponListN == 0 then return end
+
+    for i = WeaponListN, 1, -1 do
+        local tbl = WeaponList[i]
         if type(tbl) ~= "table" then
-            table.remove(CachedWeaponTables, i)
+            table.remove(WeaponList, i)
+            WeaponListN = WeaponListN - 1
         else
-            local orig = OriginalWeaponStats[tbl] or {}
+            local orig = WeaponBackup[tbl]
 
             if State.InfAmmo then
                 local maxClip = rawget(tbl, "MagSize") or rawget(tbl, "ClipSize") or rawget(tbl, "MaxClip") or 999
-                if type(rawget(tbl, "Ammo")) == "number" then tbl.Ammo = maxClip end
-                if type(rawget(tbl, "Mag")) == "number" then tbl.Mag = maxClip end
-                if type(rawget(tbl, "Clip")) == "number" then tbl.Clip = maxClip end
-                if type(rawget(tbl, "CurrentAmmo")) == "number" then tbl.CurrentAmmo = maxClip end
+                if type(rawget(tbl, "Ammo")) == "number" then SetNumRaw(tbl, "Ammo", maxClip) end
+                if type(rawget(tbl, "Mag")) == "number" then SetNumRaw(tbl, "Mag", maxClip) end
+                if type(rawget(tbl, "Clip")) == "number" then SetNumRaw(tbl, "Clip", maxClip) end
+                if type(rawget(tbl, "CurrentAmmo")) == "number" then SetNumRaw(tbl, "CurrentAmmo", maxClip) end
             end
 
             if State.InfReserve then
                 local maxRes = rawget(tbl, "MaxAmmo") or rawget(tbl, "MaxStoredAmmo") or 9999
-                if type(rawget(tbl, "StoredAmmo")) == "number" then tbl.StoredAmmo = maxRes end
-                if type(rawget(tbl, "ReserveAmmo")) == "number" then tbl.ReserveAmmo = maxRes end
-                if type(rawget(tbl, "Reserve")) == "number" then tbl.Reserve = maxRes end
-                if type(rawget(tbl, "StockAmmo")) == "number" then tbl.StockAmmo = maxRes end
-                if type(rawget(tbl, "ExtraAmmo")) == "number" then tbl.ExtraAmmo = maxRes end
-                if type(rawget(tbl, "Pool")) == "number" then tbl.Pool = maxRes end
+                if type(rawget(tbl, "StoredAmmo")) == "number" then SetNumRaw(tbl, "StoredAmmo", maxRes) end
+                if type(rawget(tbl, "ReserveAmmo")) == "number" then SetNumRaw(tbl, "ReserveAmmo", maxRes) end
+                if type(rawget(tbl, "Reserve")) == "number" then SetNumRaw(tbl, "Reserve", maxRes) end
+                if type(rawget(tbl, "StockAmmo")) == "number" then SetNumRaw(tbl, "StockAmmo", maxRes) end
+                if type(rawget(tbl, "ExtraAmmo")) == "number" then SetNumRaw(tbl, "ExtraAmmo", maxRes) end
+                if type(rawget(tbl, "Pool")) == "number" then SetNumRaw(tbl, "Pool", maxRes) end
             end
 
             if State.RapidFire then
                 local delaySec = 60 / math.max(State.RapidFireRPM, 60)
-                if type(rawget(tbl, "RPM")) == "number" then tbl.RPM = State.RapidFireRPM end
+                if type(rawget(tbl, "RPM")) == "number" then SetNumRaw(tbl, "RPM", State.RapidFireRPM) end
                 if type(rawget(tbl, "FireRate")) == "number" then
-                    tbl.FireRate = (orig.FireRate and orig.FireRate > 10) and State.RapidFireRPM or delaySec
+                    SetNumRaw(tbl, "FireRate", (orig and orig.FireRate and orig.FireRate > 10) and State.RapidFireRPM or delaySec)
                 end
-                if type(rawget(tbl, "FireTime")) == "number" then tbl.FireTime = delaySec end
-                if type(rawget(tbl, "Delay")) == "number" then tbl.Delay = delaySec end
-                if type(rawget(tbl, "FireDelay")) == "number" then tbl.FireDelay = delaySec end
-                if rawget(tbl, "Auto") ~= nil then tbl.Auto = true end
-                if rawget(tbl, "Automatic") ~= nil then tbl.Automatic = true end
-                if rawget(tbl, "Semi") ~= nil then tbl.Semi = false end
-            else
-                if orig.RPM ~= nil then tbl.RPM = orig.RPM end
-                if orig.FireRate ~= nil then tbl.FireRate = orig.FireRate end
-                if orig.FireTime ~= nil then tbl.FireTime = orig.FireTime end
-                if orig.Delay ~= nil then tbl.Delay = orig.Delay end
-                if orig.FireDelay ~= nil then tbl.FireDelay = orig.FireDelay end
-                if orig.Auto ~= nil then tbl.Auto = orig.Auto end
-                if orig.Automatic ~= nil then tbl.Automatic = orig.Automatic end
-                if orig.Semi ~= nil then tbl.Semi = orig.Semi end
+                if type(rawget(tbl, "FireTime")) == "number" then SetNumRaw(tbl, "FireTime", delaySec) end
+                if type(rawget(tbl, "Delay")) == "number" then SetNumRaw(tbl, "Delay", delaySec) end
+                if type(rawget(tbl, "FireDelay")) == "number" then SetNumRaw(tbl, "FireDelay", delaySec) end
+                if rawget(tbl, "Auto") ~= true and rawget(tbl, "Auto") ~= nil then tbl.Auto = true end
+                if rawget(tbl, "Automatic") ~= true and rawget(tbl, "Automatic") ~= nil then tbl.Automatic = true end
+                if rawget(tbl, "Semi") ~= false and rawget(tbl, "Semi") ~= nil then tbl.Semi = false end
+            elseif orig then
+                if orig.RPM ~= nil then SetNumRaw(tbl, "RPM", orig.RPM) end
+                if orig.FireRate ~= nil then SetNumRaw(tbl, "FireRate", orig.FireRate) end
+                if orig.FireTime ~= nil then SetNumRaw(tbl, "FireTime", orig.FireTime) end
+                if orig.Delay ~= nil then SetNumRaw(tbl, "Delay", orig.Delay) end
+                if orig.FireDelay ~= nil then SetNumRaw(tbl, "FireDelay", orig.FireDelay) end
+                if orig.Auto ~= nil and tbl.Auto ~= orig.Auto then tbl.Auto = orig.Auto end
+                if orig.Automatic ~= nil and tbl.Automatic ~= orig.Automatic then tbl.Automatic = orig.Automatic end
+                if orig.Semi ~= nil and tbl.Semi ~= orig.Semi then tbl.Semi = orig.Semi end
             end
 
-            if State.NoSpread then
-                BackupAndZeroSpread(tbl, orig.SpreadBackup)
-            else
-                RestoreSpread(tbl, orig.SpreadBackup)
+            if orig then
+                if State.NoSpread then
+                    BackupAndZeroSpread(tbl, orig.SpreadBackup)
+                elseif next(orig.SpreadBackup) ~= nil then
+                    RestoreSpread(tbl, orig.SpreadBackup)
+                end
             end
         end
     end
 end
 
-local function OnWeaponChangedEvent()
+local WeaponDriving = false
+local function StartWeaponDriver()
+    if WeaponDriving then return end
+    WeaponDriving = true
+    task.spawn(function()
+        local sinceDiscover = math.huge
+        while WeaponDriving and IsAnyWeaponModActive() do
+            if sinceDiscover >= 1.5 then
+                sinceDiscover = 0
+                DiscoverWeaponTables(false)
+            end
+            ApplyWeaponModifications()
+            task.wait(0.1)
+            sinceDiscover = sinceDiscover + 0.1
+        end
+        WeaponDriving = false
+        DiscoverWeaponTables(true)
+        ApplyWeaponModifications()
+    end)
+end
+
+local function UpdateWeaponModLoop()
     if not IsAnyWeaponModActive() then return end
+    DiscoverWeaponTables(true)
+    ApplyWeaponModifications()
+    StartWeaponDriver()
+end
+
+local weaponDebounce = 0
+local function OnWeaponChanged()
+    if not IsAnyWeaponModActive() then return end
+    local t = now()
+    if t < weaponDebounce then return end
+    weaponDebounce = t + 0.35
     task.defer(function()
         if not IsAnyWeaponModActive() then return end
-        FullScanWeaponTables(false)
+        DiscoverWeaponTables(true)
         ApplyWeaponModifications()
     end)
 end
 
-local WeaponLoopRunning = false
-local function UpdateWeaponModLoop()
-    if not IsAnyWeaponModActive() then
+local function BindWeaponHooks()
+    DisconnectKey("WeaponToolHook")
+    DisconnectKey("WeaponCharHook")
+
+    local char = LocalPlayer.Character
+    if char then
+        Connections.WeaponToolHook = {
+            char.ChildAdded:Connect(function(child)
+                if child:IsA("Tool") then OnWeaponChanged() end
+            end),
+        }
+    end
+
+    DisconnectKey("WeaponBackpackHook")
+    local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+    if backpack then
+        Connections.WeaponBackpackHook = {
+            backpack.ChildAdded:Connect(function(child)
+                if child:IsA("Tool") then OnWeaponChanged() end
+            end),
+            backpack.ChildRemoved:Connect(function(child)
+                if child:IsA("Tool") then OnWeaponChanged() end
+            end),
+        }
+    end
+
+    Connections.WeaponCharHook = LocalPlayer.CharacterAdded:Connect(function()
+        task.wait(1.0)
+        if not IsAnyWeaponModActive() then return end
+        BindWeaponHooks()
+        DiscoverWeaponTables(true)
         ApplyWeaponModifications()
-        WeaponLoopRunning = false
-        DisconnectKey("WeaponHooks")
-        DisconnectKey("WeaponCameraHook")
-        return
-    end
-
-    FullScanWeaponTables(true)
-    ApplyWeaponModifications()
-
-    if not Connections.WeaponHooks then
-        Connections.WeaponHooks = {}
-
-        local function bindCameraViewmodelHook(cam)
-            DisconnectKey("WeaponCameraHook")
-            if not cam then return end
-            Connections.WeaponCameraHook = cam.ChildAdded:Connect(OnWeaponChangedEvent)
-        end
-
-        bindCameraViewmodelHook(Workspace.CurrentCamera)
-        table.insert(Connections.WeaponHooks, Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
-            bindCameraViewmodelHook(Workspace.CurrentCamera)
-        end))
-
-        local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
-        if backpack then
-            table.insert(Connections.WeaponHooks, backpack.ChildAdded:Connect(OnWeaponChangedEvent))
-        end
-
-        table.insert(Connections.WeaponHooks, LocalPlayer.CharacterAdded:Connect(function()
-            task.wait(1.2)
-            table.clear(CachedWeaponTables)
-            if IsAnyWeaponModActive() then
-                FullScanWeaponTables(true)
-                ApplyWeaponModifications()
-                local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
-                if bp and Connections.WeaponHooks then
-                    table.insert(Connections.WeaponHooks, bp.ChildAdded:Connect(OnWeaponChangedEvent))
-                end
-            end
-        end))
-    end
-
-    if WeaponLoopRunning then return end
-    WeaponLoopRunning = true
-
-    task.spawn(function()
-        while IsAnyWeaponModActive() do
-            ScanWeaponEnvAndUpvalues()
-            ApplyWeaponModifications()
-            task.wait(0.2)
-        end
-        WeaponLoopRunning = false
     end)
 end
+
+BindWeaponHooks()
 
 Tabs.WeaponTab:Toggle({
     Title = "无限子弹 (弹匣不减)",
@@ -737,15 +937,13 @@ Tabs.WeaponTab:Toggle({
 
 Tabs.WeaponTab:Button({
     Title = "立即补满当前武器弹药",
-    Desc = "刷新武器表并触发 LocalizeScript.AmmoRefill",
+    Desc = "定点发现当前武器表并补满，不再触发全堆扫描",
     Callback = function()
-        FullScanWeaponTables(true)
+        DiscoverWeaponTables(true)
         local prevAmmo, prevRes = State.InfAmmo, State.InfReserve
-        State.InfAmmo = true
-        State.InfReserve = true
+        State.InfAmmo, State.InfReserve = true, true
         ApplyWeaponModifications()
-        State.InfAmmo = prevAmmo
-        State.InfReserve = prevRes
+        State.InfAmmo, State.InfReserve = prevAmmo, prevRes
 
         local char = LocalPlayer.Character
         local locScript = char and char:FindFirstChild("LocalizeScript")
@@ -757,10 +955,23 @@ Tabs.WeaponTab:Button({
     end
 })
 
+Tabs.WeaponTab:Button({
+    Title = "重新扫描当前武器",
+    Desc = "换枪后数值没生效时点一下（只扫描当前武器脚本，不遍历内存堆）",
+    Callback = function()
+        DiscoverWeaponTables(true)
+        ApplyWeaponModifications()
+        WindUI:Notify({ Title = "武器扫描", Content = "已重新发现 " .. WeaponListN .. " 个武器数据表", Duration = 2 })
+    end
+})
+
 Tabs.VisualTab:Section({ Title = "僵尸透视" })
 
-local function CreateZombieESP(zombie)
-    if not State.ZombieESP or ZombieESPObjects[zombie] then return end
+local ZombieHL = setmetatable({}, { __mode = "k" })
+
+CreateZombieHighlight = function(model)
+    if not State.ZombieESP or ZombieHL[model] then return end
+    if ZombieHLCount >= State.ZombieESPMax then return end
     local hl = Instance.new("Highlight")
     hl.Name = "LazarusZombieHL"
     hl.FillColor = Color3.fromRGB(239, 68, 68)
@@ -768,64 +979,143 @@ local function CreateZombieESP(zombie)
     hl.FillTransparency = 0.65
     hl.OutlineTransparency = 0.1
     hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    hl.Adornee = zombie
-    hl.Parent = zombie
-    ZombieESPObjects[zombie] = hl
+    hl.Adornee = model
+    hl.Parent = model
+    ZombieHL[model] = hl
+    ZombieHLCount = ZombieHLCount + 1
+end
+
+DestroyZombieHighlight = function(model)
+    local hl = ZombieHL[model]
+    if not hl then return end
+    ZombieHL[model] = nil
+    ZombieHLCount = math.max(ZombieHLCount - 1, 0)
+    if hl.Parent then hl:Destroy() end
 end
 
 local function ClearZombieESP()
-    for _, hl in pairs(ZombieESPObjects) do
-        if hl and hl.Parent then
-            hl:Destroy()
-        end
+    for model in pairs(ZombieHL) do
+        local hl = ZombieHL[model]
+        ZombieHL[model] = nil
+        if hl and hl.Parent then hl:Destroy() end
     end
-    table.clear(ZombieESPObjects)
+    ZombieHLCount = 0
+    State.ZombieESP = false
 end
 
+local espList = {}
+
+local function RefreshZombieESPSet()
+    if not State.ZombieESP then return end
+    local cam = Workspace.CurrentCamera
+    if not cam then return end
+    local camPos = cam.CFrame.Position
+    local maxN = State.ZombieESPMax
+
+    for model in pairs(ZombieHL) do
+        if not model.Parent then DestroyZombieHighlight(model) end
+    end
+
+    local total = #ZombieArray
+    if total == 0 then return end
+
+    if total <= maxN then
+        for i = 1, total do
+            local rec = ZombieArray[i]
+            if rec and rec.Model then CreateZombieHighlight(rec.Model) end
+        end
+        return
+    end
+
+    table.clear(espList)
+    local n = 0
+    for i = 1, total do
+        local rec = ZombieArray[i]
+        local m = rec and rec.Model
+        if m and m.Parent then
+            if not rec.Head and not rec.Root then EnsureRecordParts(rec) end
+            local p = rec.Head or rec.Root
+            if p then
+                n = n + 1
+                espList[n] = { Model = m, Dist = (p.Position - camPos).Magnitude }
+            end
+        end
+    end
+    if n == 0 then return end
+
+    table.sort(espList, function(a, b) return a.Dist < b.Dist end)
+
+    for i = 1, n do
+        local e = espList[i]
+        if i <= maxN then
+            CreateZombieHighlight(e.Model)
+        else
+            DestroyZombieHighlight(e.Model)
+        end
+    end
+end
+
+local ESPLoopRunning = false
 Tabs.VisualTab:Toggle({
     Title = "僵尸高亮透视 (Highlight)",
-    Desc = "事件驱动透视全图僵尸轮廓，零每帧循环开销",
+    Desc = "事件驱动挂载，最多同时高亮最近的 N 只（数量上限防掉帧）",
     Value = false,
     Callback = function(state)
-        State.ZombieESP = state
-        DisconnectKey("ZombieESPAdded")
-
         if state then
-            for _, zombie in ipairs(BaddiesFolder:GetChildren()) do
-                CreateZombieESP(zombie)
+            State.ZombieESP = true
+            for _, model in ipairs(BaddiesFolder:GetChildren()) do
+                if ZombieHLCount >= State.ZombieESPMax then break end
+                CreateZombieHighlight(model)
             end
-            Connections.ZombieESPAdded = BaddiesFolder.ChildAdded:Connect(function(zombie)
-                task.wait(0.05)
-                CreateZombieESP(zombie)
-            end)
+            if not ESPLoopRunning then
+                ESPLoopRunning = true
+                task.spawn(function()
+                    while State.ZombieESP do
+                        RefreshZombieESPSet()
+                        task.wait(1)
+                    end
+                    ESPLoopRunning = false
+                end)
+            end
         else
+            State.ZombieESP = false
             ClearZombieESP()
         end
     end
 })
 
+Tabs.VisualTab:Slider({
+    Title = "透视数量上限",
+    Desc = "同时高亮的僵尸数上限，尸潮波次掉帧就往下调",
+    Value = { Min = 12, Max = 200, Default = 48 },
+    Callback = function(value)
+        State.ZombieESPMax = value
+    end
+})
+
 Tabs.VisualTab:Section({ Title = "设施与饮料机独立透视" })
+
+local FacilityESPObjects = {}
 
 local function IsAnyFacilityESPEnabled()
     for _, enabled in pairs(State.FacilityESP) do
-        if enabled then
-            return true
-        end
+        if enabled then return true end
     end
     return false
 end
 
 local function AttachFacilityVisual(child, cfg)
-    local adorneePart = child:FindFirstChild("MainPart")
-        or child:FindFirstChild("Main")
-        or child:FindFirstChildWhichIsA("BasePart", true)
-    if not adorneePart then return end
-
     local bucket = FacilityESPObjects[cfg.Key]
     if not bucket then
         bucket = {}
         FacilityESPObjects[cfg.Key] = bucket
     end
+    if bucket[child] then return end
+
+    local adorneePart = child:FindFirstChild("MainPart")
+        or child:FindFirstChild("Main")
+        or child:FindFirstChildWhichIsA("BasePart", true)
+    if not adorneePart then return end
 
     local hl = Instance.new("Highlight")
     hl.Name = "LazarusFacilityHL"
@@ -835,7 +1125,6 @@ local function AttachFacilityVisual(child, cfg)
     hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
     hl.Adornee = child
     hl.Parent = child
-    table.insert(bucket, hl)
 
     local bb = Instance.new("BillboardGui")
     bb.Name = "LazarusFacilityBB"
@@ -855,15 +1144,18 @@ local function AttachFacilityVisual(child, cfg)
     txt.TextSize = 13
     txt.Parent = bb
 
-    table.insert(bucket, bb)
+    bucket[child] = { hl, bb }
 end
 
 local function ClearSingleFacilityESP(key)
     local bucket = FacilityESPObjects[key]
     if not bucket then return end
-    for _, inst in ipairs(bucket) do
-        if inst and inst.Parent then
-            inst:Destroy()
+    for _, insts in pairs(bucket) do
+        for i = 1, #insts do
+            local inst = insts[i]
+            if inst and inst.Parent then
+                inst:Destroy()
+            end
         end
     end
     FacilityESPObjects[key] = nil
@@ -885,16 +1177,23 @@ local function SetFacilityESP(key, enabled)
         if not Connections.FacilityESPAdded then
             Connections.FacilityESPAdded = InteractFolder.ChildAdded:Connect(function(child)
                 if State.FacilityESP[child.Name] then
-                    task.wait(0.05)
-                    local c = FacilityByKey[child.Name]
-                    if c and State.FacilityESP[child.Name] then
-                        AttachFacilityVisual(child, c)
-                    end
+                    task.defer(function()
+                        local c = FacilityByKey[child.Name]
+                        if c and State.FacilityESP[child.Name] and child.Parent then
+                            AttachFacilityVisual(child, c)
+                        end
+                    end)
+                end
+            end)
+            Connections.FacilityESPRemoved = InteractFolder.ChildRemoved:Connect(function(child)
+                for _, bucket in pairs(FacilityESPObjects) do
+                    bucket[child] = nil
                 end
             end)
         end
     elseif not IsAnyFacilityESPEnabled() then
         DisconnectKey("FacilityESPAdded")
+        DisconnectKey("FacilityESPRemoved")
     end
 end
 
@@ -972,11 +1271,12 @@ Tabs.VisualTab:Toggle({
         State.CustomFOVEnabled = state
         DisconnectKey("CamFOVConn")
         ApplyCamFOV()
+
         if state then
             Connections.CamFOVConn = {}
             local function bindCamFov(char)
                 if not char then return end
-                local camFov = char:WaitForChild("CamFOV", 5)
+                local camFov = char:FindFirstChild("CamFOV") or char:WaitForChild("CamFOV", 5)
                 if camFov then
                     table.insert(Connections.CamFOVConn, camFov.Changed:Connect(function()
                         if State.CustomFOVEnabled and camFov.Value ~= State.CustomFOVValue then
@@ -1015,13 +1315,16 @@ local StatusParagraph = Tabs.InteractTab:Paragraph({
     Desc = "正在读取波次与僵尸数量..."
 })
 
-local StatusHUDGui = nil
-local HUDCard = nil
-local HUDStroke = nil
-local HUDTitleLabel = nil
-local HUDRoundValLabel = nil
-local HUDZombieValLabel = nil
-local HUDCountdownValLabel = nil
+local StatusHUDGui          = nil
+local HUDCard               = nil
+local HUDStroke             = nil
+local HUDTitleLabel         = nil
+local HUDRoundValLabel      = nil
+local HUDZombieValLabel     = nil
+local HUDCountdownValLabel  = nil
+
+local HUDLastRound, HUDLastZombie, HUDLastCountdown = nil, nil, nil
+local ParaLastText = nil
 
 local function UpdateHUDLockVisuals()
     if not HUDCard then return end
@@ -1150,14 +1453,12 @@ local function BuildStatusHUD()
     HUDZombieValLabel = createStatCell(2, "剩余僵尸", Color3.fromRGB(248, 113, 113))
     HUDCountdownValLabel = createStatCell(3, "倒计时", Color3.fromRGB(56, 189, 248))
 
-    local dragging = false
-    local dragInput = nil
-    local dragStart = nil
-    local startPos = nil
+    local dragging, dragStart, startPos = false, nil, nil
 
     card.InputBegan:Connect(function(input)
         if State.StatusHUDLocked then return end
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
             dragStart = input.Position
             startPos = card.Position
@@ -1169,25 +1470,14 @@ local function BuildStatusHUD()
         end
     end)
 
-    card.InputChanged:Connect(function(input)
-        if State.StatusHUDLocked then return end
-        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-            dragInput = input
-        end
-    end)
-
     Connections.HUDDragConn = UserInputService.InputChanged:Connect(function(input)
-        if State.StatusHUDLocked then
-            dragging = false
-            return
-        end
-        if input == dragInput and dragging and dragStart and startPos then
+        if not dragging or State.StatusHUDLocked then return end
+        if input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch then
             local delta = input.Position - dragStart
             card.Position = UDim2.new(
-                startPos.X.Scale,
-                startPos.X.Offset + delta.X,
-                startPos.Y.Scale,
-                startPos.Y.Offset + delta.Y
+                startPos.X.Scale, startPos.X.Offset + delta.X,
+                startPos.Y.Scale, startPos.Y.Offset + delta.Y
             )
         end
     end)
@@ -1199,38 +1489,54 @@ local function BuildStatusHUD()
     UpdateHUDLockVisuals()
 end
 
-local function SetupStatusMonitor()
-    local roundVal = Workspace:FindFirstChild("RoundNum")
-    local countVal = Workspace:FindFirstChild("Countdown")
+local RoundValue, CountdownValue
+local function EnsureRoundRefs()
+    if not RoundValue or not RoundValue.Parent then
+        RoundValue = Workspace:FindFirstChild("RoundNum")
+    end
+    if not CountdownValue or not CountdownValue.Parent then
+        CountdownValue = Workspace:FindFirstChild("Countdown")
+    end
+end
 
-    local function refresh()
-        local r = roundVal and tostring(roundVal.Value) or "未知"
-        local c = countVal and tostring(countVal.Value) or "0"
-        local zCount = tostring(#BaddiesFolder:GetChildren())
+local function RenderStatus()
+    EnsureRoundRefs()
 
-        StatusParagraph:SetDesc("第 " .. r .. " 波  |  剩余僵尸: " .. zCount .. " 只  |  倒计时: " .. c .. " 秒")
+    local r = RoundValue and tostring(RoundValue.Value) or "未知"
+    local c = CountdownValue and tostring(CountdownValue.Value) or "0"
+    local z = tostring(ZombieCount)
 
-        if StatusHUDGui and StatusHUDGui.Enabled then
+    if State.StatusHUD and StatusHUDGui and StatusHUDGui.Enabled then
+        if r ~= HUDLastRound then
+            HUDLastRound = r
             if HUDRoundValLabel then HUDRoundValLabel.Text = "第 " .. r .. " 波" end
-            if HUDZombieValLabel then HUDZombieValLabel.Text = zCount .. " 只" end
+        end
+        if z ~= HUDLastZombie or HUDZombieDirty then
+            HUDLastZombie = z
+            HUDZombieDirty = false
+            if HUDZombieValLabel then HUDZombieValLabel.Text = z .. " 只" end
+        end
+        if c ~= HUDLastCountdown then
+            HUDLastCountdown = c
             if HUDCountdownValLabel then HUDCountdownValLabel.Text = c .. " s" end
         end
     end
 
-    refresh()
-    Connections.StatusConns = {}
-    if roundVal then
-        table.insert(Connections.StatusConns, roundVal.Changed:Connect(refresh))
+    local text = "第 " .. r .. " 波  |  剩余僵尸: " .. z .. " 只  |  倒计时: " .. c .. " 秒"
+    if text ~= ParaLastText then
+        ParaLastText = text
+        StatusParagraph:SetDesc(text)
     end
-    if countVal then
-        table.insert(Connections.StatusConns, countVal.Changed:Connect(refresh))
-    end
-    table.insert(Connections.StatusConns, BaddiesFolder.ChildAdded:Connect(refresh))
-    table.insert(Connections.StatusConns, BaddiesFolder.ChildRemoved:Connect(refresh))
-
-    return refresh
 end
-local RefreshStatusDisplay = SetupStatusMonitor()
+
+RenderStatus()
+
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        RenderStatus()
+    end
+end)
 
 Tabs.InteractTab:Toggle({
     Title = "屏幕悬浮状态面板",
@@ -1243,7 +1549,8 @@ Tabs.InteractTab:Toggle({
             if StatusHUDGui then
                 StatusHUDGui.Enabled = true
             end
-            RefreshStatusDisplay()
+            HUDZombieDirty = true
+            RenderStatus()
         else
             if StatusHUDGui then
                 StatusHUDGui.Enabled = false
@@ -1265,23 +1572,60 @@ Tabs.InteractTab:Toggle({
 Tabs.InteractTab:Section({ Title = "自动化功能" })
 
 local CachedBarricades = {}
+
+local function AddBarricade(item)
+    if CachedBarricades[item] then return end
+    local hp = item:FindFirstChild("Health")
+    local mainPart = item:FindFirstChild("MainPart")
+    local activate = item:FindFirstChild("Activate")
+    if hp and mainPart and activate and activate:IsA("RemoteEvent") then
+        CachedBarricades[item] = {
+            Health = hp,
+            MainPart = mainPart,
+            Activate = activate,
+            FireAt = 0,
+        }
+    end
+end
+
 local function RebuildBarricadeCache()
     table.clear(CachedBarricades)
     for _, item in ipairs(InteractFolder:GetChildren()) do
         if item.Name == "Barricade" then
-            local hp = item:FindFirstChild("Health")
-            local mainPart = item:FindFirstChild("MainPart")
-            local activate = item:FindFirstChild("Activate")
-            if hp and mainPart and activate and activate:IsA("RemoteEvent") then
-                table.insert(CachedBarricades, {
-                    Item = item,
-                    Health = hp,
-                    MainPart = mainPart,
-                    Activate = activate,
-                })
-            end
+            AddBarricade(item)
         end
     end
+end
+
+local BarricadeLoopRunning = false
+
+local function StartBarricadeLoop()
+    if BarricadeLoopRunning then return end
+    BarricadeLoopRunning = true
+    task.spawn(function()
+        while State.AutoBarricade do
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local pos = hrp.Position
+                local range = State.BarricadeRange
+                local rangeSq = range * range
+                local t = now()
+                for item, b in pairs(CachedBarricades) do
+                    if not item.Parent then
+                        CachedBarricades[item] = nil
+                    elseif b.Health.Value < 5 and t >= b.FireAt then
+                        if (pos - b.MainPart.Position).Magnitude <= range then
+                            b.FireAt = t + 0.35
+                            b.Activate:FireServer()
+                        end
+                    end
+                end
+            end
+            task.wait(0.5)
+        end
+        BarricadeLoopRunning = false
+    end)
 end
 
 Tabs.InteractTab:Toggle({
@@ -1294,31 +1638,16 @@ Tabs.InteractTab:Toggle({
 
         if state then
             RebuildBarricadeCache()
-            Connections.BarricadeCacheConn = InteractFolder.ChildAdded:Connect(function(child)
+            Connections.BarricadeCacheConn = {}
+            table.insert(Connections.BarricadeCacheConn, InteractFolder.ChildAdded:Connect(function(child)
                 if child.Name == "Barricade" then
-                    task.wait(0.1)
-                    RebuildBarricadeCache()
+                    task.defer(function() AddBarricade(child) end)
                 end
-            end)
-
-            task.spawn(function()
-                while State.AutoBarricade do
-                    local char = LocalPlayer.Character
-                    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-                    if hrp then
-                        local pos = hrp.Position
-                        local range = State.BarricadeRange
-                        for _, b in ipairs(CachedBarricades) do
-                            if b.Item.Parent and b.Health.Value < 5 then
-                                if (pos - b.MainPart.Position).Magnitude <= range then
-                                    b.Activate:FireServer()
-                                end
-                            end
-                        end
-                    end
-                    task.wait(0.4)
-                end
-            end)
+            end))
+            table.insert(Connections.BarricadeCacheConn, InteractFolder.ChildRemoved:Connect(function(child)
+                CachedBarricades[child] = nil
+            end))
+            StartBarricadeLoop()
         else
             table.clear(CachedBarricades)
         end
@@ -1336,7 +1665,7 @@ Tabs.InteractTab:Button({
                 local act = item:FindFirstChild("Activate")
                 if act and act:IsA("RemoteEvent") then
                     act:FireServer()
-                    count += 1
+                    count = count + 1
                 end
             end
         end
@@ -1361,6 +1690,7 @@ Tabs.InteractTab:Button({
 })
 
 local SelectedTargetFacilityLabel = FacilityLabels[1]
+local SavedCFrame = nil
 
 Tabs.InteractTab:Dropdown({
     Title = "选择目标设施",
@@ -1414,7 +1744,7 @@ local function BindCharacterStats()
 
     local function applyToChar(char)
         if not char then return end
-        local hum = char:WaitForChild("Humanoid", 5)
+        local hum = char:FindFirstChildOfClass("Humanoid") or char:WaitForChild("Humanoid", 5)
         if not hum then return end
 
         if State.WalkSpeedEnabled then
@@ -1513,28 +1843,19 @@ Tabs.PlayerTab:Toggle({
         DisconnectKey("InfJumpConn")
         if state then
             Connections.InfJumpConn = UserInputService.JumpRequest:Connect(function()
-                if State.InfJump then
-                    local char = LocalPlayer.Character
-                    local hum = char and char:FindFirstChildOfClass("Humanoid")
-                    if hum then
-                        hum:ChangeState(Enum.HumanoidStateType.Jumping)
-                    end
+                if not State.InfJump then return end
+                local char = LocalPlayer.Character
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if hum then
+                    hum:ChangeState(Enum.HumanoidStateType.Jumping)
                 end
             end)
         end
     end
 })
 
-local CachedCharParts = {}
-local function RebuildCharPartsCache(char)
-    table.clear(CachedCharParts)
-    if not char then return end
-    for _, part in ipairs(char:GetDescendants()) do
-        if part:IsA("BasePart") then
-            table.insert(CachedCharParts, part)
-        end
-    end
-end
+local NoclipParts = {}
+local NoclipDirty = false
 
 Tabs.PlayerTab:Toggle({
     Title = "穿墙模式 (Noclip)",
@@ -1542,28 +1863,39 @@ Tabs.PlayerTab:Toggle({
     Callback = function(state)
         State.Noclip = state
         DisconnectKey("NoclipConns")
-        table.clear(CachedCharParts)
+        table.clear(NoclipParts)
+        NoclipDirty = false
 
         if state then
             Connections.NoclipConns = {}
             local function trackCharacter(char)
-                RebuildCharPartsCache(char)
-                if char then
-                    table.insert(Connections.NoclipConns, char.DescendantAdded:Connect(function(desc)
-                        if State.Noclip and desc:IsA("BasePart") then
-                            table.insert(CachedCharParts, desc)
-                        end
-                    end))
+                if not char then return end
+                for _, part in ipairs(char:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.CanCollide = false
+                        NoclipParts[#NoclipParts + 1] = part
+                    end
                 end
+                table.insert(Connections.NoclipConns, char.DescendantAdded:Connect(function(desc)
+                    if State.Noclip and desc:IsA("BasePart") then
+                        desc.CanCollide = false
+                        NoclipParts[#NoclipParts + 1] = desc
+                    end
+                end))
             end
 
             trackCharacter(LocalPlayer.Character)
             table.insert(Connections.NoclipConns, LocalPlayer.CharacterAdded:Connect(trackCharacter))
-            table.insert(Connections.NoclipConns, RunService.Stepped:Connect(function()
-                for i = #CachedCharParts, 1, -1 do
-                    local part = CachedCharParts[i]
+
+            local acc = 0
+            table.insert(Connections.NoclipConns, RunService.Heartbeat:Connect(function(dt)
+                acc = acc + dt
+                if acc < 0.12 then return end
+                acc = 0
+                for i = #NoclipParts, 1, -1 do
+                    local part = NoclipParts[i]
                     if not part or not part.Parent then
-                        table.remove(CachedCharParts, i)
+                        table.remove(NoclipParts, i)
                     elseif part.CanCollide then
                         part.CanCollide = false
                     end
@@ -1574,6 +1906,8 @@ Tabs.PlayerTab:Toggle({
 })
 
 Tabs.PlayerTab:Section({ Title = "地图与画质优化" })
+
+local OriginalWalls = setmetatable({}, { __mode = "k" })
 
 Tabs.PlayerTab:Toggle({
     Title = "移除全图空气墙 (InvisibleWalls)",
@@ -1591,7 +1925,7 @@ Tabs.PlayerTab:Toggle({
                     if OriginalWalls[desc] == nil then
                         OriginalWalls[desc] = desc.CanCollide
                     end
-                    desc.CanCollide = false
+                    if desc.CanCollide then desc.CanCollide = false end
                 end
             end
         else
@@ -1619,24 +1953,40 @@ Tabs.PlayerTab:Toggle({
     end
 })
 
+local OriginalLighting = {
+    Brightness = Lighting.Brightness,
+    ClockTime = Lighting.ClockTime,
+    FogEnd = Lighting.FogEnd,
+    GlobalShadows = Lighting.GlobalShadows,
+}
+
 Tabs.PlayerTab:Toggle({
     Title = "全局高亮 (Fullbright)",
     Value = false,
     Callback = function(state)
         State.Fullbright = state
         DisconnectKey("FullbrightConn")
+
         if state then
+            OriginalLighting.Brightness = Lighting.Brightness
+            OriginalLighting.ClockTime = Lighting.ClockTime
+            OriginalLighting.FogEnd = Lighting.FogEnd
+            OriginalLighting.GlobalShadows = Lighting.GlobalShadows
+
+            local last = 0
             local function applyBright()
-                Lighting.Brightness = 2
-                Lighting.ClockTime = 14
-                Lighting.FogEnd = 100000
-                Lighting.GlobalShadows = false
+                if Lighting.Brightness ~= 2 then Lighting.Brightness = 2 end
+                if Lighting.ClockTime ~= 14 then Lighting.ClockTime = 14 end
+                if Lighting.FogEnd ~= 100000 then Lighting.FogEnd = 100000 end
+                if Lighting.GlobalShadows then Lighting.GlobalShadows = false end
             end
             applyBright()
             Connections.FullbrightConn = Lighting.Changed:Connect(function()
-                if State.Fullbright then
-                    applyBright()
-                end
+                if not State.Fullbright then return end
+                local t = now()
+                if t - last < 0.3 then return end
+                last = t
+                applyBright()
             end)
         else
             Lighting.Brightness = OriginalLighting.Brightness
@@ -1646,5 +1996,39 @@ Tabs.PlayerTab:Toggle({
         end
     end
 })
+
+Tabs.PlayerTab:Section({ Title = "性能与开销监控" })
+
+local PerfParagraph = Tabs.PlayerTab:Paragraph({
+    Title = "实时资源占用",
+    Desc = "统计中..."
+})
+
+local function CountConnections()
+    local n = 0
+    for _, v in pairs(Connections) do
+        if type(v) == "table" then
+            n = n + #v
+        else
+            n = n + 1
+        end
+    end
+    return n
+end
+
+task.spawn(function()
+    local lastText = nil
+    while true do
+        task.wait(1)
+        local text = string.format(
+            "僵尸缓存 %d 只  |  透视高亮 %d/%d  |  武器表 %d/%d  |  活跃连接 %d",
+            #ZombieArray, ZombieHLCount, State.ZombieESPMax, WeaponListN, MAX_WEAPON_TABLES, CountConnections()
+        )
+        if text ~= lastText then
+            lastText = text
+            pcall(function() PerfParagraph:SetDesc(text) end)
+        end
+    end
+end)
 
 Window:SelectTab(1)

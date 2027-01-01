@@ -1,4 +1,3 @@
----念力工具
 local re=game:GetService("Workspace")
 local sandbox=function(var,func)
 	local env=getfenv(func)

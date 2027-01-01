@@ -2,7 +2,7 @@ if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
 
--- 防止重复执行导致多个界面叠加，先清理旧实例
+-- 防止重复执行导致多个界面叠加
 local GlobalEnv = (type(getgenv) == "function" and getgenv()) or _G
 if type(GlobalEnv.__VFLY_PRO_CLEANUP) == "function" then
 	pcall(GlobalEnv.__VFLY_PRO_CLEANUP)
